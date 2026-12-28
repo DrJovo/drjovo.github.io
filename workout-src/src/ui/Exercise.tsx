@@ -5,7 +5,7 @@ import { shortDay } from '../domain/util';
 import { topSet } from '../coach/context';
 import { exOf, exposures, usable } from '../engine/lib';
 import { NAMES } from '../engine/planner';
-import { oneRm } from '../engine/strength';
+import { strengthPoints } from '../engine/trends';
 import { Figure } from './Figure';
 import { Page, Row } from './parts';
 import { store, useStore } from './store';
@@ -25,17 +25,17 @@ export function HowTo({ ex }: { ex: Exercise }) {
 }
 export function Line({ points, goal, label, fmt }: { points: { day: string; v: number }[]; goal?: number; label: string; fmt: (v: number) => string }) {
   if (points.length < 2) return null; const W = 340, H = 140, vs = points.map((p) => p.v).concat(goal ?? []), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || hi * 0.1 || 1) * 0.12, t = (d: string) => Date.parse(d), t0 = t(points[0].day), t1 = t(points.at(-1)!.day);
-  const x = (d: string) => 4 + ((t(d) - t0) / Math.max(1, t1 - t0)) * (W - 8), y = (v: number) => H - 22 - ((v - lo + pad) / (hi - lo + 2 * pad)) * (H - 40), last = points.at(-1)!;
+  const x = (d: string) => 4 + ((t(d) - t0) / Math.max(1, t1 - t0)) * (W - 8), y = (v: number) => H - 22 - ((v - lo + pad) / (hi - lo + 2 * pad)) * (H - 40), last = points.at(-1)!, near = points.some((p) => p !== last && x(p.day) > W - 62 && p.v > last.v);
   return <figure><svg class="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label}. From ${fmt(points[0].v)} on ${shortDay(points[0].day)} to ${fmt(last.v)} on ${shortDay(last.day)}.`}>
     <line class="ax" x1="0" x2={W} y1={H - 20} y2={H - 20} />{goal != null && <><line class="goal" x1="0" x2={W} y1={y(goal)} y2={y(goal)} /><text x="0" y={y(goal) - 5}>{fmt(goal)}</text></>}
     <polyline class="ln" points={points.map((p) => `${x(p.day)},${y(p.v)}`).join(' ')} />{points.map((p) => <circle class="dot" cx={x(p.day)} cy={y(p.v)} r={p === last ? 5 : 3} />)}
-    <text x="0" y={H - 5}>{shortDay(points[0].day)}</text><text x={W} y={H - 5} text-anchor="end">{shortDay(last.day)}</text><text x={W} y={Math.max(12, y(last.v) - 10)} text-anchor="end" style={{ fontWeight: 700 }}>{fmt(last.v)}</text>
+    <text x="0" y={H - 5}>{shortDay(points[0].day)}</text><text x={W} y={H - 5} text-anchor="end">{shortDay(last.day)}</text><text x={W} y={near ? Math.min(H - 26, y(last.v) + 20) : Math.max(12, y(last.v) - 10)} text-anchor="end" style={{ fontWeight: 700 }}>{fmt(last.v)}</text>
   </svg><figcaption class="mut sm">{label}</figcaption></figure>;
 }
 export function ExercisePage({ id }: { id: string }) {
   const s = useStore(), ex = exOf(s.lib, id), u = s.data.settings.units, p = s.data.profile, hist = usable(exposures(s.data.sessions, id)), t = useText(id), loaded = usesLoad(ex);
   if (!s.lib.has(id)) return <Page title="Not in the library" back="#/explore"><p class="gap-s">This exercise is not here. It may have been a custom one from a backup.</p></Page>;
-  const pts = hist.map((h) => { const b = topSet(h); return { day: h.day, v: loaded ? Math.max(...h.sets.filter((q) => q.kg && q.reps).map((q) => oneRm(q.kg!, q.reps! + (q.rir ?? 1))), 0) : b.reps ?? b.sec ?? 0 }; }).filter((x) => x.v > 0);
+  const pts = strengthPoints(s.data, s.lib, id);
   const flip = (k: 'likes' | 'bans' | 'locks') => { const on = p[k].includes(id), next = { ...p, [k]: on ? p[k].filter((x) => x !== id) : [...p[k], id] }; if (!on && k === 'bans') { next.likes = next.likes.filter((x) => x !== id); next.locks = next.locks.filter((x) => x !== id); } if (!on && k !== 'bans') next.bans = next.bans.filter((x) => x !== id); s.set('profile', next); };
   const inPlan = s.data.plan?.templates.filter((q) => q.slots.some((z) => z.exerciseId === id)).map((q) => q.name) ?? [], other = [...ex.substitutes, ...ex.regressions, ...ex.progressions].filter((x) => s.lib.has(x));
   return <Page title={ex.name} back="javascript:history.back()" right={<span class="mut sm">{names(ex.primary)}</span>}>

@@ -122,3 +122,10 @@ describe('exercises he wants to keep', () => {
     for (const days of [[1, 4], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 5, 6]]) { const p = make({ days, locks: ['pull-up'], prefer: ['lat-pulldown', 'neutral-grip-pulldown', 'goblet-squat', 'back-squat', 'bench-press', 'trap-bar-deadlift'] }); expect(ids(p)).toContain('pull-up'); expect(ids(p)).toContain('bench-press'); for (const t of p.templates) expect(new Set(t.slots.map((s) => s.exerciseId)).size).toBe(t.slots.length); }
   });
 });
+describe('a new plan asks for more sets than he is used to', () => {
+  const five = { ...slot, sets: 5 }, past = (hurt?: 1) => [mkSession(4, [mkLog('bench-press', x3({ lb: 95, reps: 8, rir: 2 }), hurt ? { hurt } : {})])];
+  it('goes up one set at a time, and stays at three after pain', () => { expect(rx([], 'bench-press', {}, five).sets).toHaveLength(5); expect(rx(past(), 'bench-press', {}, five).sets).toHaveLength(4); const p = rx(past(1), 'bench-press', {}, five); expect(p.sets).toHaveLength(3); expect(p.reason).not.toContain('2027-'); });
+});
+describe('a tested best', () => {
+  it('sets the first pull-up session', () => { const d = world([]); d.marks = [{ id: 'm', markId: 'max-pullups', value: 7, day: '2027-02-10', at: '2027-02-10T10:00:00.000Z' } as never]; const p = prescribe(exOf(lib, 'pull-up'), { role: 'main', sets: 3, repRange: [3, 8], restSec: 120 }, ctxOf(d)); expect(p.sets[0].reps).toBe(5); expect(p.reason).toContain('7'); });
+});

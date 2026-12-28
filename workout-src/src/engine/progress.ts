@@ -1,12 +1,12 @@
 import type { Exercise, Prescription, Profile, PushLevel, Role, Session, SetTarget, Settings } from '../domain/types';
-import { addDays, clamp, diffDays, median } from '../domain/util';
+import { addDays, clamp, diffDays, median, shortDay } from '../domain/util';
 import { grid, isTimed, roundLoad, showLoad, usesLoad } from '../domain/units';
 import { exposures, usable, type Exposure, type Lib } from './lib';
 import { estimate, feltKg, loadFor, oneRm, repsAt, unfelt, type Estimate } from './strength';
 
 export interface RxCtx {
   today: string; sessions: Session[]; lib: Lib; settings: Settings; profile: Pick<Profile, 'kg' | 'push' | 'experience'>;
-  bias?: number; deload?: boolean; rough?: boolean; /** Mean recent forecast error for an exercise, in reps. */ drift?: (id: string) => number;
+  bias?: number; deload?: boolean; rough?: boolean; /** Mean recent forecast error for an exercise, in reps. */ drift?: (id: string) => number; /** Best recent test for an exercise, in reps or seconds. */ tested?: (id: string) => number | undefined;
 }
 export interface RxSlot { role: Role; sets: number; repRange: [number, number]; restSec: number }
 
@@ -57,7 +57,12 @@ export function seedEstimate(ctx: RxCtx, ex: Exercise): { est: Estimate; from: s
   const share = START[ref.family]; return share ? { est: { e1rm: body * share * SCALE[ctx.profile.experience] * ref.ratio, sd: 0.25, n: 0, day: ctx.today }, from: null } : null;
 }
 
-export function prescribe(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
+/** A new plan may ask for more sets than he is used to. One more than lately is enough, and after pain three at most. */
+export function capSets(ex: Exercise, asked: number, ctx: Pick<RxCtx, 'sessions'>): number {
+  const lately = usable(exposures(ctx.sessions, ex.id)).slice(-4); return Math.min(asked, lately.length ? Math.max(...lately.map((x) => x.sets.length)) + 1 : asked, painHold(ctx.sessions, ex) ? 3 : asked);
+}
+export function prescribe(ex: Exercise, asked: RxSlot, ctx: RxCtx): Prescription {
+  const slot = { ...asked, sets: capSets(ex, asked.sets, ctx) };
   if (isTimed(ex)) return timed(ex, slot, ctx);
   if (['cardio', 'sprint'].includes(ex.measurement)) return plain(ex, slot, { ...(ex.measurement === 'sprint' ? { reps: 1, meters: 30 } : { minutes: 20 }) });
   if (ex.measurement === 'distance_load') return loaded(ex, slot, ctx, true);
@@ -104,7 +109,7 @@ function loaded(ex: Exercise, slot: RxSlot, ctx: RxCtx, carry: boolean): Prescri
   if (hold) {
     limits.push('pain');
     const base = help ? Math.max(kg0, hold.kg) : Math.min(kg0, hold.kg), kg = roundLoad(help ? base + body * 0.1 : base * (hold.level >= 2 ? 0.8 : 0.9), ex, st, help ? 'up' : 'down');
-    return make('pain-hold', kg, Math.min(hi, Math.max(lo, low)), `You reported pain here on ${hold.day}. It stays light until one pain-free session.`);
+    return make('pain-hold', kg, Math.min(hi, Math.max(lo, low)), `You reported pain here on ${shortDay(hold.day)}. It stays light until one pain-free session.`);
   }
   if (ctx.deload) return make('deload', help ? kg0 : roundLoad(kg0 * 0.9, ex, st, 'down'), Math.max(lo, Math.min(hi, low)), 'Easy week. Fewer sets and a little less weight.');
   if (gap >= COMEBACK_DAYS) {
@@ -157,9 +162,11 @@ function bodyweight(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
     if (open && L && xs.length >= 2) { const prev = L.sets.at(-1)!.reps ?? reps, bump = xs.length >= 3 ? 0.35 : 0; out.forecast = { reps: Math.max(1, Math.round(prev + bump + (ctx.drift?.(ex.id) ?? 0))), sd: 1.5, naive: prev }; }
     return out;
   };
+  const best = ctx.tested?.(ex.id);
+  if (!L && best) return make('start', clamp(Math.round(best * 0.65), 1, hi), `Your test was ${best}. Sets start at about two thirds of that.`);
   if (!L) return make('start', lo, 'First time here. Stop well short of your limit.');
   const reps = L.sets.map((s) => s.reps ?? 0), avg = reps.reduce((a, b) => a + b, 0) / reps.length, low = Math.min(...reps), left = effortLeft(L), gap = layoff(ctx.sessions, xs.at(-1)!.day, ctx.today);
-  if (hold) { limits.push('pain'); return make('pain-hold', Math.max(1, Math.floor(low * 0.7)), `You reported pain here on ${hold.day}. Fewer reps until one pain-free session.`); }
+  if (hold) { limits.push('pain'); return make('pain-hold', Math.max(1, Math.floor(low * 0.7)), `You reported pain here on ${shortDay(hold.day)}. Fewer reps until one pain-free session.`); }
   if (ctx.deload) return make('deload', Math.max(1, avg * 0.8), 'Easy week. Fewer sets and reps.');
   if (gap >= COMEBACK_DAYS) { limits.push('gap'); return make('comeback', Math.max(1, avg * (1 - cutFor(gap) * 1.5)), `${gap} days since the last one, so a few reps fewer.`); }
   if (ctx.rough) { limits.push('rough'); return make('hold', avg, 'Same as last time. No increases on a rough day.'); }
@@ -170,9 +177,11 @@ function bodyweight(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
 function timed(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
   const xs = usable(exposures(ctx.sessions, ex.id)), L = xs.at(-1), hold = painHold(ctx.sessions, ex), cap = ex.modality === 'flexibility' ? 45 : 60;
   const make = (action: Prescription['action'], sec: number, reason: string): Prescription => ({ action, reason, limits: hold ? ['pain'] : [], evidence: L ? [L.session.id] : [], sets: Array.from({ length: action === 'deload' ? Math.max(1, slot.sets - 1) : slot.sets }, () => ({ sec: Math.round(sec / 5) * 5 })) });
+  const best = ctx.tested?.(ex.id);
+  if (!L && best) return make('start', clamp(best * 0.65, 5, cap), `Your test was ${Math.round(best)} seconds. Sets start at about two thirds of that.`);
   if (!L) return make('start', ex.difficulty >= 4 ? 10 : ex.modality === 'flexibility' ? 40 : 25, 'First time here. Stop when position slips.');
   const sec = Math.min(...L.sets.map((s) => s.sec ?? 20));
-  if (hold) return make('pain-hold', Math.max(5, sec * 0.6), `You reported pain here on ${hold.day}. Shorter until one pain-free session.`);
+  if (hold) return make('pain-hold', Math.max(5, sec * 0.6), `You reported pain here on ${shortDay(hold.day)}. Shorter until one pain-free session.`);
   if (ctx.deload) return make('deload', sec, 'Easy week.');
   if (layoff(ctx.sessions, L.day, ctx.today) >= 21) return make('comeback', Math.max(10, sec * 0.8), 'A while since the last one, so a little shorter.');
   if (sec >= cap) { const h = harder(ex, ctx); return make(h ? 'harder-variant' : 'hold', cap, h ? `${cap} seconds is enough here. ${h.name} is the next step when you want it.` : 'Long enough. Keep the position clean.'); }

@@ -1,6 +1,6 @@
 import type { AppData } from '../domain/types';
 import { addDays, diffDays, mean, sum, weekStart } from '../domain/util';
-import { usesLoad } from '../domain/units';
+import { toUnit, usesLoad } from '../domain/units';
 import { slope } from './commit';
 import { exOf, exposures, usable, type Lib } from './lib';
 import { doneSets } from './quality';
@@ -22,14 +22,19 @@ export function trends(d: AppData, lib: Lib, today: string): Trend[] {
   }
   return out.sort((a, b) => b.points.length - a.points.length);
 }
+/** What a lift did over the last month, or since the first session when there is less. The same two numbers as the rows under the chart. */
+function since(d: AppData, lib: Lib, t: Trend, today: string): { from: number; to: number; text: string } {
+  const month = thenNow(t, t.points, today).find((x) => x.label === 'A month ago'), a = month ? t.points.find((p) => p.v === month.v)! : t.points[0], b = t.points.at(-1)!, u = d.settings.units, load = usesLoad(exOf(lib, t.id)), n = (v: number) => Math.round(load ? toUnit(v, u) : v), w = Math.max(2, Math.round(diffDays(b.day, a.day) / 7));
+  return { from: n(a.v), to: n(b.v), text: `from about ${n(a.v)} to ${n(b.v)} ${load ? `${u} estimated for one rep` : t.points.length && exOf(lib, t.id).measurement === 'hold' ? 's' : 'reps'} in ${w} weeks` };
+}
 /** Progress opens with a sentence, and the charts back it up. */
-export function verdict(d: AppData, lib: Lib, today: string): { title: string; detail: string } {
+export function verdict(d: AppData, lib: Lib, today: string): { title: string; detail: string; id?: string } {
   const t = trends(d, lib, today), by = (st: Trend['state']) => [...new Set(t.filter((x) => x.state === st).map((x) => x.group))], up = by('up'), slow = t.filter((x) => x.state !== 'up' && !up.includes(x.group)), recent = d.sessions.filter((s) => s.day > addDays(today, -28) && !s.suspicious).length;
   if (!d.sessions.length) return { title: 'Nothing here yet', detail: 'After your first session this page starts to fill up.' };
   if (!recent) return { title: 'Quiet month', detail: 'No sessions in four weeks. What you built before is still in the list below.' };
   if (!t.length) return { title: 'Too early to call', detail: `${recent} ${recent === 1 ? 'session' : 'sessions'} in four weeks. A trend needs the same lift four times over two weeks.` };
-  const names = up.map((g, i) => (i ? g.toLowerCase() : g)), join = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0], best = t.filter((x) => x.state === 'up').sort((a, b) => b.perMonth - a.perMonth)[0], s = slow[0];
-  return { title: up.length ? `${join} ${up.length > 1 ? 'are' : 'is'} moving` : 'Holding, not climbing', detail: [best ? `${best.name} gains about ${Math.max(1, Math.round(best.perMonth * 100))}% a month.` : '', s ? `${s.name} has been ${s.state === 'down' ? 'slipping' : 'flat'} for ${Math.max(2, s.weeks)} weeks.` : ''].filter(Boolean).join(' ') || `${recent} sessions in four weeks.` };
+  const names = up.map((g, i) => (i ? g.toLowerCase() : g)), join = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0], gains = t.filter((x) => x.state === 'up').map((x) => ({ x, ...since(d, lib, x, today) })).filter((g) => g.to > g.from).sort((a, b) => b.to / b.from - a.to / a.from), best = gains[0], s = slow[0];
+  return { ...(best ? { id: best.x.id } : {}), title: up.length ? `${join} ${up.length > 1 ? 'are' : 'is'} moving` : 'Holding, not climbing', detail: [best ? `${best.x.name}: ${best.text}.` : '', s ? `${s.name} has been ${s.state === 'down' ? 'slipping' : 'flat'} for ${Math.max(2, s.weeks)} weeks.` : ''].filter(Boolean).join(' ') || `${recent} sessions in four weeks.` };
 }
 export function weeks(d: AppData, today: string, n = 12): { start: string; sessions: number; sets: number }[] { return Array.from({ length: n }, (_, i) => { const start = addDays(weekStart(today), -7 * (n - 1 - i)), s = d.sessions.filter((x) => x.day >= start && x.day < addDays(start, 7)); return { start, sessions: new Set(s.map((x) => x.id)).size, sets: sum(s.map((x) => doneSets(x).length)) }; }); }
 /** Weeks in a row in which he did at least his own minimum. Injury, illness and planned time off do not break it. */

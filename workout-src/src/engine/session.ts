@@ -3,7 +3,8 @@ import { addDays, diffDays, mean, sum } from '../domain/util';
 import { isTimed, usesLoad } from '../domain/units';
 import { allowed, available, exOf, exposures, hurtBy, regionOf, usable, type Lib } from './lib';
 import { choose, isDeloadWeek, slotMinutes, type PickCtx } from './planner';
-import { prescribe, warmups, type RxCtx } from './progress';
+import { capSets, prescribe, warmups, type RxCtx } from './progress';
+import { MARK_OF } from './commit';
 import { effortBias } from './strength';
 import { awayOn, templateById } from './week';
 
@@ -14,7 +15,7 @@ export const checkinOn = (d: AppData, day: string) => d.checkins.filter((c) => c
 /** Forecast misses pull the next forecast by at most two reps. */
 export function forecastDrift(d: Pick<AppData, 'forecasts'>, id: string): number { const xs = d.forecasts.filter((f) => f.exerciseId === id && f.actual != null).slice(-5); return xs.length ? Math.max(-2, Math.min(2, (sum(xs.map((f) => f.actual! - f.reps)) / (xs.length + 2)))) : 0; }
 export function rxCtx(d: AppData, lib: Lib, today: string, extra: Partial<RxCtx> = {}): RxCtx {
-  return { today, sessions: d.sessions, lib, settings: d.settings, profile: d.profile, bias: effortBias(d.sessions.slice(-60), lib.values(), d.profile.kg ?? 72).bias, drift: (id) => forecastDrift(d, id), ...extra };
+  return { today, sessions: d.sessions, lib, settings: d.settings, profile: d.profile, bias: effortBias(d.sessions.slice(-60), lib.values(), d.profile.kg ?? 72).bias, drift: (id) => forecastDrift(d, id), tested: (id) => d.marks.filter((m) => m.markId === MARK_OF[id] && m.day <= today && diffDays(today, m.day) <= 180).sort((a, b) => (a.day < b.day ? -1 : 1)).at(-1)?.value, ...extra };
 }
 /** Real minutes against the estimate, from his own finished sessions. 1 until there are three. */
 export function pace(sessions: Session[]): number {
@@ -50,6 +51,7 @@ export function buildSession(d: AppData, lib: Lib, today: string, templateId: st
   if (feel === 'rough') notes.push('One set fewer on the smaller lifts, and no increases.');
   if (deload) notes.push(away?.kind === 'exams' ? 'Exam week: shorter and lighter, just enough to keep what you have.' : 'Easy week. It ends the block.');
   const k = pace(d.sessions), cap = o.only === 'minimum' ? 15 : o.minutes ?? (away?.kind === 'exams' ? Math.min(30, p.minutes) : p.minutes), dropped: string[] = [];
+  for (const r of rows) r.slot = { ...r.slot, sets: capSets(r.ex, r.slot.sets, ctx) };
   const est = () => k * (4 + sum(rows.map((r) => slotMinutes(deload ? Math.max(1, Math.round(r.slot.sets * 0.6)) : r.slot.sets, r.group ? r.rest * 0.45 : r.rest, r.slot.role, r.ex))));
   if (o.only === 'first') { dropped.push(...rows.slice(1).map((r) => r.ex.name)); rows = rows.slice(0, 1); }
   // Too long? Pair small lifts first, then trim sets, then drop what matters least. Main lifts keep their rest.
