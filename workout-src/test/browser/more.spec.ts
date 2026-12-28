@@ -11,7 +11,7 @@ test('small lifts are paired when time is short, and alternate', async ({ page: 
 });
 test('ten minutes, something else, or rest are all one tap away', async ({ page: p }) => {
   await open(p); await b(p, 'Make it easier to start').click(); await expect(p.getByRole('link', { name: /Something different/ })).toBeVisible(); await b(p, /^Rest today/).click(); await expect(p.getByText(/^Rest today\. .* moves to/)).toBeVisible(); await expect(p.getByRole('heading', { name: 'Rest day' })).toBeVisible(); await expect(p.getByRole('link', { name: 'Ten minutes of mobility' })).toBeVisible();
-  await b(p, 'Undo').click(); await b(p, 'Make it easier to start').click(); await b(p, '10 min').click(); await expect(p).toHaveURL(/#\/live/); await b(p, 'Warm, first set').click(); expect(await run(p)).toBeLessThan(9);
+  await b(p, 'Undo').click(); await b(p, 'Make it easier to start').click(); const box = (await b(p, '30 min').boundingBox())!; expect(box.x + box.width).toBeLessThanOrEqual(p.viewportSize()!.width - 16); await b(p, '10 min').click(); await expect(p).toHaveURL(/#\/live/); await b(p, 'Warm, first set').click(); expect(await run(p)).toBeLessThan(9);
 });
 test('he can call his own reps, and the app settles up', async ({ page: p }) => {
   await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); for (let i = 0; i < 30 && !(await b(p, 'Your call?').count()); i++) { if (await b(p, 'Done').count()) await b(p, 'Done').click(); else { await p.clock.fastForward(200000); await p.getByRole('button', { name: /^(Go now|Start the set)$/ }).click(); } }

@@ -38,7 +38,7 @@ main .chips button { background: var(--panel); color: var(--ink); } .panel .chip
 .say { font-size: 1.19rem; line-height: 1.35; margin-bottom: 16px; text-align: left; display: block; width: 100%; min-height: 44px; text-wrap: pretty; } .say:active { opacity: .8; }
 
 .call { min-height: 44px; padding: 0 4px; color: var(--go); }
-.chips.mins { display: flex; gap: 8px; } .chips.mins button { padding: 0 12px; white-space: nowrap; font-size: 1rem; min-height: 48px; }
+.row > .chips.mins:last-child { max-width: none; } .chips.mins { display: flex; gap: 8px; } .chips.mins button { padding: 0 11px; white-space: nowrap; font-size: 1rem; min-height: 48px; }
 .row.lift { display: grid; grid-template-columns: minmax(0, 1fr) 72px 4.6rem; } .row.lift > span:last-child { max-width: none; white-space: nowrap; font-variant-numeric: tabular-nums; } .spark polyline { fill: none; stroke: var(--mut); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; } .spark circle { fill: var(--accent); }
 .rows { list-style: none; padding: 0; } .rows > li { border-top: 1px solid var(--line); } .rows > li:last-child { border-bottom: 1px solid var(--line); } .sheet .rows > li { border-color: var(--deckline); }
 .row { display: flex; width: 100%; min-height: 52px; padding: 10px 0; gap: 12px; align-items: center; justify-content: space-between; color: inherit; text-decoration: none; } .row > :first-child { flex: 1; min-width: 0; } .row > :last-child:not(:first-child) { text-align: right; flex: none; max-width: 55%; } .row .sm { display: block; }
