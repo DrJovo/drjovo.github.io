@@ -5,7 +5,7 @@ import { exOf, exposures, usable, type Lib } from './lib';
 import { blockOver, makePlan, type PlanInput } from './planner';
 import { doneSets, impossiblePace } from './quality';
 import { rxCtx } from './session';
-import { prescribe } from './progress';
+import { prescribe, stalled } from './progress';
 import { feltKg, oneRm } from './strength';
 
 /** Closes a session: measures time, marks impossible pace and keeps only what happened. */
@@ -51,8 +51,8 @@ export function nextTime(d: AppData, lib: Lib, s: Session): NextTime[] {
     return { ex, rx, from: e.sets.filter((x) => x.done && x.kind === 'work').at(-1)?.kg, to: rx.sets[0]?.kg, r: (rank[rx.action] ?? 0) + (e.role === 'main' ? 0.5 : 0) };
   }).sort((a, b) => b.r - a.r).map(({ ex, rx, from, to }) => ({ ex, rx, from, to }));
 }
-/** When a block is over, the next one keeps the anchor lifts and rotates the rest. */
+/** When a block is over, the next one keeps the anchor lifts that still move and rotates the rest. */
 export function rollBlock(d: AppData, lib: Lib, today: string): PlanInput | null {
-  return d.plan && blockOver(d.plan, today) ? { profile: d.profile, lib, settings: d.settings, injuries: d.injuries, sessions: d.sessions, today: today, keep: d.plan, id: d.plan.id } : null;
+  return d.plan && blockOver(d.plan, today) ? { profile: d.profile, lib, settings: d.settings, injuries: d.injuries, sessions: d.sessions, today, keep: { ...d.plan, anchors: d.plan.anchors.filter((id) => !stalled(d.sessions, exOf(lib, id))) }, avoid: d.plan.anchors.filter((id) => stalled(d.sessions, exOf(lib, id))), id: d.plan.id } : null;
 }
 export const renewPlan = (i: PlanInput) => makePlan(i);

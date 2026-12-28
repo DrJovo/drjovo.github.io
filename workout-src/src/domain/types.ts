@@ -45,7 +45,7 @@ export type SessionKind = 'plan' | 'quick' | 'activity' | 'skill';
 export interface Session {
   id: string; day: Day; name: string; kind: SessionKind; status: 'done' | 'partial'; startedAt: Stamp; finishedAt?: Stamp;
   minutes?: number; planId?: string; templateId?: string; placeId?: string; exercises: ExerciseLog[];
-  effort?: number; note?: string; deload?: boolean; suspicious?: boolean; source?: 'v1'; format?: string;
+  effort?: number; note?: string; deload?: boolean; /** Written once at the finish, so it reads the same later. */ headline?: { title: string; detail: string }; suspicious?: boolean; source?: 'v1'; format?: string;
   activity?: { type: string; minutes: number; meters?: number; climbM?: number; packKg?: number; impacts?: number };
 }
 
@@ -109,7 +109,9 @@ export interface CoachState {
 export interface Meta { schema: number; createdAt: Stamp; v1?: { at: Stamp; sessions: number; sets: number; from: 'device' | 'file' }; lastBackup?: Stamp; backupCount?: number; onboarded?: boolean; upgradeSeen?: boolean }
 export interface Active {
   session: Session; at: number; phase: 'warmup' | 'set' | 'rest'; restFrom?: number; restUntil?: number; hardStop?: number; startedMs: number;
-  updatedAt: number; undo: string[]; dropped?: string[]; easy?: boolean; warmupDrills?: string[]; feeler?: string;
+  updatedAt: number; undo: string[]; dropped?: string[]; warmupDrills?: string[]; notes?: string[];
+  /** What he typed for the set in front of him, before Done. */ draft?: { kg?: number; reps?: number; sec?: number };
+  /** When a timed hold started. */ holdFrom?: number; /** The set waiting for an effort rating. */ rate?: string; /** One-tap offer to change the remaining sets. */ offer?: { kg: number; dir: 'up' | 'down' };
 }
 
 export interface AppData {

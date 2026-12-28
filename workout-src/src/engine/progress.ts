@@ -179,6 +179,11 @@ function timed(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
   return make('reps-up', Math.min(cap, sec + 5), 'Five seconds longer than last time.');
 }
 
+/** No measurable gain over the last four normal sessions, spread over at least two weeks. */
+export function stalled(sessions: Session[], ex: Exercise): boolean {
+  const x = usable(exposures(sessions, ex.id)).filter((q) => !q.session.deload).slice(-4); if (x.length < 4 || !usesLoad(ex) || diffDays(x[3].day, x[0].day) < 14) return false;
+  const v = x.map((q) => Math.max(...q.sets.map((s) => oneRm(s.kg ?? 0, s.reps ?? 0)))); return Math.max(...v.slice(1)) <= v[0] * 1.012;
+}
 export interface WarmupStep { kg: number; reps: number }
 /** Ramp to the work weight. Every step must be a real change, and movements already warm get at most one. */
 export function warmups(ex: Exercise, kg: number, st: Settings, warm: boolean): WarmupStep[] {

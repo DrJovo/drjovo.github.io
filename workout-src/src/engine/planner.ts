@@ -81,12 +81,12 @@ export function choose(slot: { role: Role; patterns: string[]; muscles?: string[
   return candidates(slot, c)[0]?.ex ?? candidates({ ...slot, patterns: uniq(slot.patterns.flatMap((p) => NEAR[p] ?? [])) }, c)[0]?.ex ?? null;
 }
 
-export interface PlanInput { profile: Profile; lib: Lib; settings: Settings; injuries: Injury[]; sessions: Session[]; today: string; keep?: Plan | null; id: string }
+export interface PlanInput { profile: Profile; lib: Lib; settings: Settings; injuries: Injury[]; sessions: Session[]; today: string; keep?: Plan | null; id: string; /** Stalled lifts that sit out one block. */ avoid?: string[] }
 export function makePlan(inp: PlanInput): Plan {
   const { profile: p, lib, today } = inp, days = [...p.days].sort(by((d) => (d + 6) % 7)), place = p.places.find((x) => x.id === p.placeId) ?? p.places[0], style = styleOf(p.style), block = inp.keep ? inp.keep.block + 1 : 0;
   const targets = volumeTargets(p), used = new Map<string, number>(), names = SPLIT[clamp(days.length, 1, 7)];
   const ctx: PickCtx = { lib, profile: p, injuries: inp.injuries, place, sessions: inp.sessions, today, seed: `${inp.id}:${block}`, used, block };
-  const anchors = inp.keep?.anchors ?? [];
+  const anchors = inp.keep?.anchors ?? []; for (const id of inp.avoid ?? []) if (!p.locks.includes(id)) used.set(id, 2);
   const templates: DayTemplate[] = names.map((n, i): DayTemplate => {
     const d = DAYS[n], defs = style.id === 'minimal' ? d.slots.filter((x) => x.role === 'main' || x.role === 'secondary') : d.slots;
     const slots: (Slot & { muscles?: string[] })[] = [];

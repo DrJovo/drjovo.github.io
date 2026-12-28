@@ -1,4 +1,4 @@
-import type { AppData, Exercise, ExerciseLog, Prescription, Profile, SetLog } from '../../src/domain/types';
+import type { AppData, Exercise, ExerciseLog, Prescription, Profile, Session, SetLog } from '../../src/domain/types';
 import raw from '../../src/content/library.json';
 import { addDays, clamp, mean, rng, weekStart } from '../../src/domain/util';
 import { grid, isTimed, roundLoad, usesLoad } from '../../src/domain/units';
@@ -50,7 +50,8 @@ export const baseline = (b: Body) => (ex: Exercise, slot: RxSlot, ctx: RxCtx): P
   const kg = L.sets[0].kg ?? 0, low = Math.min(...L.sets.map((s) => s.reps ?? 0)); return low >= hi ? mk({ kg: kg + grid(ex, ctx.settings).step, reps: lo, rir: 2 }) : mk({ kg, reps: Math.max(lo, Math.min(hi, low + 1)), rir: 2 });
 };
 
-export function run(a: Athlete, seed: string, weeks = 52, simple?: typeof baseline): Run {
+export interface Hooks { morning?: (d: AppData, today: string) => void; set?: (d: AppData, s: Session, setId: string, today: string) => void; after?: (d: AppData, s: Session) => void }
+export function run(a: Athlete, seed: string, weeks = 52, simple?: typeof baseline, hooks: Hooks = {}): Run {
   const d = emptyData(`${START}T00:00:00.000Z`); d.profile = { ...d.profile, kg: 75, days: [1, 3, 5], minutes: 55, ...a.profile }; a.setup?.(d);
   d.plan = makePlan({ profile: d.profile, lib: LIB, settings: d.settings, injuries: d.injuries, sessions: [], today: START, id: `sim-${seed}` });
   const b = new Body(a, 75, seed), rx = simple?.(b), out: Run = { data: d, missed: 0, sets: 0, fails: 0, risky: 0, gain: 0, violations: [], forecasts: { ours: 0, naive: 0, n: 0, within: 0 }, estErr: 0, weeks, trained: 0, stops: 0, repairs: 0, minutes: [], body: b }, mains = new Set<string>();
@@ -58,7 +59,7 @@ export function run(a: Athlete, seed: string, weeks = 52, simple?: typeof baseli
     const today = addDays(START, n), at = `${today}T18:00:00.000Z`; b.sleep(); a.daily?.(d, n, today);
     const roll = rollBlock(d, LIB, today); if (roll) d.plan = renewPlan(roll);
     const ill = a.ill?.(n) ?? null, feel = a.feel?.(n, b.r); if (ill || feel) d.checkins.push({ id: today, day: today, at, feel: ill ? 'rough' : feel!, ...(ill ? { ill } : {}) });
-    if (trainingStop(d, today)) { out.stops++; continue; }
+    hooks.morning?.(d, today); if (trainingStop(d, today)) { out.stops++; continue; }
     const fix = repairWeek(d, LIB, today); if (fix) { d.events.push({ id: `r${fix.missed}`, at, day: today, type: 'repair', ref: fix.missed }); if (b.r() < (a.accepts ?? 0.7)) { Object.assign(d.plan!.moves, fix.moves); out.repairs++; } }
     const t = plannedFor(d, today); if (!t || !(a.adherence ? a.adherence(n, b.r) : b.r() < 0.92)) continue;
     const s0 = buildSession(d, LIB, today, t.id, at, { rx, ...(deloadSignals(d, today).length >= 2 ? { deload: true } : {}) }), s = s0.session; out.minutes.push(s0.minutes);
@@ -69,16 +70,16 @@ export function run(a: Athlete, seed: string, weeks = 52, simple?: typeof baseli
       const hurt = a.pain?.(n, ex, b.r) ?? 0; let k = 0;
       for (const set of e.sets) {
         clock += a.chaos && b.r() < 0.2 ? 1000 : (45 + (set.kind === 'warmup' ? 45 : e.restSec)) * 1000; set.done = true; set.doneAt = new Date(clock).toISOString();
-        if (set.kind === 'warmup') { set.reps = set.target.reps; set.kg = set.target.kg; continue; }
+        if (set.kind === 'warmup') { set.reps = set.target.reps; set.kg = set.target.kg; hooks.set?.(d, s, set.id, today); continue; }
         perform(b, ex, set, k++, truth, out, e); if (hurt) set.quality = 'pain';
-        if (a.chaos && b.r() < 0.05) { set.kg = (set.kg ?? 0) * 10; set.quality = 'suspicious'; }
+        if (a.chaos && b.r() < 0.05) { set.kg = (set.kg ?? 0) * 10; set.quality = 'suspicious'; } hooks.set?.(d, s, set.id, today);
         if (hurt >= 3) break;
         if (k === 1 && !rx) { const adj = adjustRest(ex, set.target, { reps: set.reps, kg: set.kg, rir: set.rir, failed: set.failed }, e.repRange ?? [8, 12], d.settings, !!hurt, e.rx?.action === 'start'); if (adj && b.r() < 0.6) for (const y of e.sets) if (!y.done) y.target = { ...y.target, kg: adj.kg }; }
       }
       if (hurt) e.pain = { level: hurt as 1 | 2 | 3, at }; b.train(ex, truth);
     }
     const fin = closeSession(s, clock, Date.parse(at), { effort: clamp(Math.round(6 + b.whole * 20 + b.norm()), 3, 10) });
-    records(d.sessions, fin, LIB, d.settings, 75); d.sessions.push(fin); d.forecasts = d.forecasts.map((f) => (f.sessionId === fin.id ? settleForecasts([f], fin)[0] : f)); out.trained++;
+    records(d.sessions, fin, LIB, d.settings, 75); hooks.after?.(d, fin); d.sessions.push(fin); d.forecasts = d.forecasts.map((f) => (f.sessionId === fin.id ? settleForecasts([f], fin)[0] : f)); out.trained++;
   }
   for (const f of d.forecasts) if (f.actual != null) { out.forecasts.n++; out.forecasts.ours += Math.abs(f.actual - f.reps); out.forecasts.naive += Math.abs(f.actual - f.naive); if (Math.abs(f.actual - f.reps) <= f.sd * 1.3) out.forecasts.within++; }
   out.gain = mean([...mains].map((id) => b.gain.get(b.key(exOf(LIB, id))) ?? 0));
