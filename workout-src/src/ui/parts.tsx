@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Units } from '../domain/types';
 import { fromUnit, showNum, toUnit } from '../domain/units';
 import { canTick } from './device';
@@ -23,7 +23,7 @@ export function Page({ title, tab, back, right, deck, children, label }: Kids & 
 }
 export function Sheet({ title, onClose, children }: Kids & { title: string; onClose: () => void }) {
   const d = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const e = d.current!; if (!e.open) e.showModal(); return () => e.close(); }, []);
+  useLayoutEffect(() => { const e = d.current!; if (!e.open) e.showModal(); return () => e.close(); }, []);
   return <dialog class="sheet" ref={d} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === d.current) onClose(); }}>
     <header><h2>{title}</h2><button class="plain" onClick={onClose}>Close</button></header>{children}
   </dialog>;

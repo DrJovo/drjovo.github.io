@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Active, AppData, Collection, Ev, Exercise, ExerciseLog, Session, Single } from '../domain/types';
 import { headline } from '../coach/moments';
 import { localDay } from '../domain/util';
@@ -69,7 +69,7 @@ class Store {
 }
 export const store = new Store();
 if (import.meta.env.DEV) (globalThis as { store?: Store }).store = store;
-export function useStore() { const [, tick] = useState(0); useEffect(() => { const f = () => tick((n) => n + 1); return store.subscribe(f); }, []); return store; }
+export function useStore() { const [, tick] = useState(0); useLayoutEffect(() => { const f = () => tick((n) => n + 1); return store.subscribe(f); }, []); return store; }
 /** Re-renders on a timer while mounted. Every value is computed from timestamps, so a missed tick loses nothing. */
 export function useClock(ms: number, on = true) { const [, tick] = useState(0); useEffect(() => { if (!on) return; const f = () => tick((n) => n + 1), id = setInterval(f, ms); document.addEventListener('visibilitychange', f); return () => { clearInterval(id); document.removeEventListener('visibilitychange', f); }; }, [ms, on]); return store.now(); }
 export const go = (hash: string) => { location.hash = hash; };

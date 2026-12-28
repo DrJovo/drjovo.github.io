@@ -1,7 +1,7 @@
 import type { Exercise, ExerciseLog, Injury, Place, Profile, Session, SetLog } from '../domain/types';
 
 export type Lib = Map<string, Exercise>;
-export const makeLib = (base: Exercise[], custom: Exercise[] = []): Lib => new Map([...base, ...custom].map((e) => [e.id, e]));
+export const makeLib = (base: Exercise[], custom: Exercise[] = []): Lib => new Map([...base, ...custom].map((e) => [e.id, e.aliases ? e : { ...e, aliases: [] }]));
 const missing = (id: string): Exercise => ({ id, name: id.replace(/-/g, ' '), aliases: [], modality: 'resistance', pattern: 'other', family: 'other', primary: [], secondary: [], equipment: [], difficulty: 1, measurement: 'weight_reps', loading: 'none', laterality: 'bilateral', strategy: 'double', fatigue: { systemic: 1, local: 1, axial: 0 }, goals: [], tags: [], stresses: [], progressions: [], regressions: [], substitutes: [] });
 /** History may name an exercise the library no longer has. It still needs to be shown. */
 export const exOf = (lib: Lib, id: string): Exercise => lib.get(id) ?? missing(id);

@@ -6,6 +6,7 @@ import { topSet } from '../coach/context';
 import { exOf, exposures, usable } from '../engine/lib';
 import { NAMES } from '../engine/planner';
 import { oneRm } from '../engine/strength';
+import { Figure } from './Figure';
 import { Page, Row } from './parts';
 import { store, useStore } from './store';
 
@@ -20,7 +21,7 @@ const names = (xs: string[]) => xs.map((m) => NAMES[m] ?? m.replace(/_/g, ' ')).
 export function HowTo({ ex }: { ex: Exercise }) {
   const t = useText(ex.id); if (!t) return <p class="mut">{ex.custom ? 'You added this one, so there are no notes for it.' : 'Loading the notes'}</p>;
   const part = (h: string, xs: string[] | undefined, ordered?: boolean) => xs?.length ? <><h3 class="gap-s">{h}</h3>{ordered ? <ol class="how">{xs.map((x) => <li>{x}</li>)}</ol> : <ul class="how">{xs.map((x) => <li>{x}</li>)}</ul>}</> : null;
-  return <div>{part('Think about', t.cues.slice(0, 4))}{part('Set up', t.setup)}{part('Do it', t.steps, true)}{part('Common mistakes', t.mistakes)}{t.breathing && <><h3 class="gap-s">Breathing</h3><p>{t.breathing}</p></>}{part('Stay safe', t.safety)}</div>;
+  return <div><Figure ex={ex} />{part('Think about', t.cues.slice(0, 4))}{part('Set up', t.setup)}{part('Do it', t.steps, true)}{part('Common mistakes', t.mistakes)}{t.breathing && <><h3 class="gap-s">Breathing</h3><p>{t.breathing}</p></>}{part('Stay safe', t.safety)}</div>;
 }
 export function Line({ points, goal, label, fmt }: { points: { day: string; v: number }[]; goal?: number; label: string; fmt: (v: number) => string }) {
   if (points.length < 2) return null; const W = 340, H = 140, vs = points.map((p) => p.v).concat(goal ?? []), lo = Math.min(...vs), hi = Math.max(...vs), pad = (hi - lo || hi * 0.1 || 1) * 0.12, t = (d: string) => Date.parse(d), t0 = t(points[0].day), t1 = t(points.at(-1)!.day);

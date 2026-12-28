@@ -1,6 +1,6 @@
 import { Component, render, type ComponentChildren } from 'preact';
 import { lazy, Suspense } from 'preact/compat';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import './ui/app.css';
 import { ExercisePage } from './ui/Exercise';
 import { Live } from './ui/Live';
@@ -12,7 +12,7 @@ import { store, useStore, VERSION } from './ui/store';
 const Rest = lazy(() => import('./ui/Rest'));
 function App() {
   const s = useStore(), [hash, set] = useState(location.hash), t = s.data.settings;
-  useEffect(() => { const f = () => { set(location.hash); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useLayoutEffect(() => { const f = () => { set(location.hash); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { const dark = matchMedia('(prefers-color-scheme: dark)'), f = () => { document.documentElement.dataset.theme = t.theme === 'system' ? (dark.matches ? 'dark' : 'light') : t.theme; }; f(); dark.addEventListener('change', f); return () => dark.removeEventListener('change', f); }, [t.theme]);
   useEffect(() => { document.documentElement.dataset.text = t.text; }, [t.text]);
   const [, page = 'today', a, b] = hash.split(/[#/]+/).map(decodeURIComponent), m = s.data.meta, first = !m.onboarded || (m.v1 && !m.upgradeSeen && !s.data.active);
@@ -31,7 +31,8 @@ function NoStart({ e }: { e: Error & { problems?: string[] } }) { return <main><
 const root = document.getElementById('root')!;
 store.start().then(() => { render(<Guard><App /></Guard>, root); void navigator.storage?.persist?.(); }).catch((e: Error) => render(<NoStart e={e} />, root));
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  const had = !!navigator.serviceWorker.controller;
-  addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').then((r) => { const look = () => { if (r.waiting && had) { store.updateReady = true; store.apply = () => r.waiting!.postMessage('apply'); store.emit(); } }; look(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', look)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void r.update().catch(() => undefined); }); }).catch(() => undefined); });
-  let fresh = false; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !fresh && !store.data?.active) { fresh = true; location.reload(); } });
+  const had = !!navigator.serviceWorker.controller; let asked = false;
+  addEventListener('load', () => { void navigator.serviceWorker.register('./sw.js').then((r) => { const look = () => { if (r.waiting && had) { store.updateReady = true; store.apply = () => { asked = true; r.waiting!.postMessage('apply'); }; store.emit(); } }; look(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', look)); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void r.update().catch(() => undefined); }); }).catch(() => undefined); });
+  // Only a tap on "Update now" reloads the page. Anything else could pull a screen away from under him.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (asked) { asked = false; location.reload(); } });
 }

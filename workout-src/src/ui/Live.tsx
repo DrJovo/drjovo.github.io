@@ -48,7 +48,7 @@ export function Live() {
     <button onClick={() => setOpen('all')} aria-label="Show the whole session" style={{ display: 'block', width: '100%' }}><span class="rail">{a.session.exercises.map((e, i) => <i class={e.skipped || e.sets.every((x) => x.done) ? 'd' : i === a.at ? 'n' : ''} style={{ flex: Math.max(1, e.sets.length) }} />)}</span></button></>;
 
   if (a.phase === 'warmup') return <div class="app"><main>{top}<h1>Warm up</h1><p class="mut gap-s">About four minutes. Easy cardio or a brisk walk first, then these.</p><ul class="rows gap-s">{(a.warmupDrills ?? []).map((id) => <Row title={exOf(s.lib, id).name} right={<span class="mut">30 s</span>} href={`#/ex/${id}`} />)}</ul>{a.notes?.map((n) => <p class="gap-s sm">{n}</p>)}{a.dropped?.length ? <p class="gap-s sm mut">Left out to fit the time: {list(a.dropped.map(lower))}.</p> : null}</main>
-    <div class="deck"><p class="mut" style={{ marginBottom: '14px' }}>First: {lower(exOf(s.lib, a.session.exercises[0].exerciseId).name)}</p><Go big onClick={() => { wakeAudio(); store.live(L.endWarmup); }}>Warm, first set</Go></div><Sheets /></div>;
+    <div class="deck"><p class="mut" style={{ marginBottom: '14px' }}>First: {lower(exOf(s.lib, a.session.exercises[0].exerciseId).name)}</p><Go big onClick={() => { wakeAudio(); store.live(L.endWarmup); }}>Warm, first set</Go></div>{sheets()}</div>;
 
   if (!c || !ex) return <Finish a={a} top={top} undo={undo} rateSet={rateRow()} />;
   const d = a.draft ?? {}, t = c.set.target, kg = d.kg ?? t.kg, reps = d.reps ?? t.reps, timed = isTimed(ex) || t.minutes != null, isOpen = t.repsMax != null && t.repsMax >= 30, hist = usable(exposures(s.data.sessions, ex.id)).slice(-3), mine = c.log.sets.filter((x) => x.done && x.kind === 'work');
@@ -83,9 +83,10 @@ export function Live() {
       {numbers}<p class="mut" style={{ minHeight: '1.5rem', marginBottom: '14px' }}>{[side, hint].filter(Boolean).join('. ')}</p>
       {timed && t.sec != null ? holding ? <Go big onClick={() => finish({ sec: Math.max(1, Math.round((store.now() - a.holdFrom!) / 1000)) })}>Stop here</Go> : <Go big onClick={() => { wakeAudio(); store.live(L.startHold); }}>Start the timer</Go> : <Go big onClick={() => (isOpen && d.reps == null ? setOpen('reps') : finish())}>Done</Go>}
       <div class="acts"><button class="plain" onClick={() => setOpen('swap')}>Swap</button><button class="plain" onClick={() => setOpen('hurt')}>Hurts</button><button class="plain" onClick={() => setOpen('more')}>More</button></div>
-    </>}</div><Sheets /></div>;
+    </>}</div>{sheets()}</div>;
 
-  function Sheets() {
+  // Called, not mounted: as a component it would lose typed numbers on every clock tick.
+  function sheets() {
     const close = () => setOpen(null); if (!open) return <Toast high />;
     if (open === 'all') return <Overview a={a!} close={close} leave={() => setOpen('leave')} />;
     if (open === 'leave') return <Sheet title="When do you have to leave?" onClose={close}><p class="mut" style={{ marginBottom: '14px' }}>What is left gets trimmed to fit. Main lifts go last.</p><Pick label="Leave in" options={[[10, '10 min'], [15, '15 min'], [20, '20 min'], [30, '30 min'], [45, '45 min']]} onPick={(m) => { const r = L.fitTo(store.data.active!, s.lib, store.now() + m * 60000, store.now(), pace(s.data.sessions)); store.set('active', r.active); close(); store.say(r.dropped.length ? `Left out: ${list(r.dropped.map(lower))}` : 'That already fits', () => store.live(L.undo)); }} /></Sheet>;
