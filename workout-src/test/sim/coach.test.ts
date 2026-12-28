@@ -20,6 +20,11 @@ describe('twelve weeks of the coach', () => {
       const bad: string[] = []; for (const x of log) if (x.where === 'open' || x.where === 'set') { const ev = x.why.join(' '), nums = x.text.replace(/12 pull-ups/g, '').match(/\d+(\.\d+)?/g) ?? []; for (const n of nums) if (!ev.includes(n) && !(x.type === 'bias' && +n < 6)) bad.push(`${x.type}: ${n} in "${x.text}" [${ev}]`); }
       expect(bad.slice(0, 12)).toEqual([]);
     });
+    it(`${a.name}: a line about more really asks for more`, () => {
+      const amt = (t: string) => { const m = t.split(/[:,] /).at(-1)!.match(/^([\d.]+)(?: x ([\d.]+))?/); return m ? (m[2] ? { kg: +m[1], n: +m[2] } : { kg: 0, n: +m[1] }) : null; };
+      for (const x of log) { if (x.type !== 'today-up' && !(x.type === 'today-hold' && /one better|one more rep|^Beat|past it|grows by/i.test(x.text))) continue; const was = amt(x.why[0]), now = amt(x.why[2]); if (!was || !now || /assist/i.test(x.why.join(' '))) continue; if (x.type === 'today-up') expect(now.kg, `${x.text} [${x.why}]`).toBeGreaterThan(was.kg); else expect(now.n, `${x.text} [${x.why}]`).toBeGreaterThan(was.n); }
+    });
+    it(`${a.name}: a big drop is a big drop`, () => { for (const x of log) if (x.type === 'drop') { const [b, c] = (x.why.join(' ').match(/(\d+)(?= reps| ?$|,| This|$)/g) ?? []).map(Number); if (b && c) expect(c, x.text).toBeLessThanOrEqual(b * 0.8 + 0.01); } });
   }
   it('says the same thing given the same data', () => { expect(print(transcript(ATHLETES[0], 'talk', 6))).toBe(print(transcript(ATHLETES[0], 'talk', 6))); });
 });

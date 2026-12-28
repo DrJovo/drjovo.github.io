@@ -5,6 +5,8 @@ import { exposures, usable } from './lib';
 /** Tests that count as a set of the exercise itself. */
 export const MARK_OF: Record<string, string> = { 'pull-up': 'max-pullups', 'push-up': 'max-pushups', plank: 'plank-hold', 'dead-hang': 'dead-hang-test', 'wall-sit': 'wall-sit-test' };
 
+/** A test is worth repeating after seven weeks. Sooner mostly measures the day. */
+export const RETEST = 49;
 export interface Track { now: number | null; start: number | null; perWeek: number | null; need: number | null; weeksLeft: number; at: [number, number] | null; odds: 'done' | 'likely' | 'close' | 'unlikely' | 'unknown'; points: { day: string; v: number }[] }
 /** Middle slope of all pairs of points, so one odd day cannot bend the line. */
 export function slope(p: { day: string; v: number }[]): number | null { const s: number[] = []; for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) { const w = diffDays(p[j].day, p[i].day) / 7; if (w >= 0.9) s.push((p[j].v - p[i].v) / w); } return s.length >= 2 ? median(s) : null; }

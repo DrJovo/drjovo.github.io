@@ -1,12 +1,12 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Commitment, Session } from '../domain/types';
-import { fromUnit, showAmount, showLoad, showNum, toUnit, usesLoad } from '../domain/units';
+import { fromUnit, showAmount, showLoad, showNum, showSec, toUnit, usesLoad } from '../domain/units';
 import { addDays, diffDays, shortDay, weekStart } from '../domain/util';
 import { said } from '../coach/choose';
 import { debrief } from '../coach/moments';
 import { monthReview } from '../coach/reviews';
 import { count, lower } from '../coach/words';
-import { track } from '../engine/commit';
+import { RETEST, track } from '../engine/commit';
 import { records } from '../engine/finish';
 import { exOf } from '../engine/lib';
 import { keptWeeks, strengthPoints, thenNow, trends, verdict, weeks, type Trend } from '../engine/trends';
@@ -50,10 +50,15 @@ export function Log() {
   const hits = text ? items.filter((x) => `${x.title} ${x.sub} ${x.find}`.toLowerCase().includes(text)) : items;
   return <Page title="Everything so far" back="#/progress"><div class="gap-s"><Txt label="Search sessions, exercises and notes" type="search" value={q} onInput={setQ} /></div><ul class="rows gap-s">{hits.slice(0, n).map((x) => <Row title={x.title} sub={x.sub || undefined} right={<span class="mut sm">{shortDay(x.day)}</span>} href={x.href} />)}</ul>{hits.length > n && <button class="link" onClick={() => setN(n + 50)}>Show older</button>}{!hits.length && <p class="gap-s">{text ? 'Nothing matches that.' : 'Nothing yet.'}</p>}</Page>;
 }
+/** Counts from a stored moment, so a locked screen does not slow it down. */
+function Stopwatch({ onStop }: { onStop: (sec: number) => void }) {
+  const s = useStore(), [from, setFrom] = useState<number | null>(null), [, tick] = useState(0); useEffect(() => { if (from == null) return; const t = setInterval(() => tick((n) => n + 1), 200); return () => clearInterval(t); }, [from]);
+  return <div class="between gap-s"><span class="b" role="timer" style={{ fontSize: '1.6rem' }}>{showSec(from == null ? 0 : Math.max(0, (s.now() - from) / 1000))}</span>{from == null ? <button class="line" onClick={() => setFrom(s.now())}>Start timing</button> : <button class="line" onClick={() => { onStop(Math.max(1, (s.now() - from) / 1000)); setFrom(null); }}>Stop</button>}</div>;
+}
 export function Tests() {
   const s = useStore(), d = s.data, [open, setOpen] = useState<(typeof MARKS)[number] | null>(null), [v, setV] = useState('');
-  return <Page title="Tests" back="#/progress"><p class="mut gap-s">Repeat one every six to eight weeks, on a fresh day.</p><ul class="rows gap-s">{MARKS.map((m) => { const xs = d.marks.filter((x) => x.markId === m.id).sort((a, b) => (a.day < b.day ? -1 : 1)), l = xs.at(-1); return <Row title={m.name} sub={l ? shortDay(l.day) : undefined} right={l ? <span class="b">{l.value} {m.unit}</span> : <span class="mut">Not yet</span>} onClick={() => { setOpen(m); setV(''); }} />; })}</ul>
-    {open && <Sheet title={open.name} onClose={() => setOpen(null)}><p>{open.how}</p><Line points={d.marks.filter((x) => x.markId === open.id).sort((a, b) => (a.day < b.day ? -1 : 1)).map((x) => ({ day: x.day, v: x.value }))} label={open.name} fmt={(x) => `${x} ${open.unit}`} /><div class="stack gap-s"><Txt label={`Result in ${open.unit}`} type="number" mode="decimal" value={v} onInput={setV} /><button class="go" disabled={!(+v > 0)} onClick={() => { const m = { id: `mark:${s.stamp()}`, markId: open.id, day: s.today(), value: +v }; s.put('marks', m); setOpen(null); s.say('Saved', () => s.del('marks', m.id)); }}>Save</button></div></Sheet>}<Toast /></Page>;
+  return <Page title="Tests" back="#/progress"><p class="mut gap-s">Repeat one every six to eight weeks, on a fresh day.</p><ul class="rows gap-s">{MARKS.map((m) => { const xs = d.marks.filter((x) => x.markId === m.id).sort((a, b) => (a.day < b.day ? -1 : 1)), l = xs.at(-1); return <Row title={m.name} sub={l ? `${shortDay(l.day)}${diffDays(s.today(), l.day) >= RETEST ? ', time to repeat it' : ''}` : undefined} right={l ? <span class="b">{l.value} {m.unit}</span> : <span class="mut">Not yet</span>} onClick={() => { setOpen(m); setV(''); }} />; })}</ul>
+    {open && <Sheet title={open.name} onClose={() => setOpen(null)}><p>{open.how}</p>{/^(s|min)$/.test(open.unit) && <Stopwatch onStop={(sec) => setV(open.unit === 's' ? String(sec < 15 ? Math.round(sec * 10) / 10 : Math.round(sec)) : (sec / 60).toFixed(2))} />}<Line points={d.marks.filter((x) => x.markId === open.id).sort((a, b) => (a.day < b.day ? -1 : 1)).map((x) => ({ day: x.day, v: x.value }))} label={open.name} fmt={(x) => `${x} ${open.unit}`} /><div class="stack gap-s"><Txt label={`Result in ${open.unit}`} type="number" mode="decimal" value={v} onInput={setV} /><button class="go" disabled={!(+v > 0)} onClick={() => { const m = { id: `mark:${s.stamp()}`, markId: open.id, day: s.today(), value: +v }; s.put('marks', m); setOpen(null); s.say('Saved', () => s.del('marks', m.id)); }}>Save</button></div></Sheet>}<Toast /></Page>;
 }
 /** He makes the promise. The app does the arithmetic and says whether it adds up. */
 export function Commitments() {

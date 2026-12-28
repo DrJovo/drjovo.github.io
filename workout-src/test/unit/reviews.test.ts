@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { context } from '../../src/coach/context';
+import { OBSERVERS } from '../../src/coach/observe';
 import { opener } from '../../src/coach/choose';
 import { asks, known } from '../../src/coach/ask';
 import { blockReview, monthReview } from '../../src/coach/reviews';
@@ -34,4 +36,7 @@ describe('what if', () => {
 describe('uncertainty and safety', () => {
   it('the band surrounds the estimate and narrows with evidence', () => { const b = strengthBand(world(up), lib, 'bench-press', up.map((s) => s.day)); expect(b.length).toBeGreaterThan(3); for (const x of b) expect(x.hi).toBeGreaterThan(x.lo); const w = (x: (typeof b)[number]) => x.hi / x.lo; expect(w(b.at(-1)!)).toBeLessThan(w(b[0])); });
   it('counts sessions that are in no backup', () => { const d = world(up); expect(unsaved(d)).toBe(6); d.meta = { ...d.meta, lastBackup: `${up[3].day}T23:00:00.000Z` }; expect(unsaved(d)).toBe(2); expect(unsaved(emptyData('2027-01-01T00:00:00.000Z'))).toBe(0); expect(REMIND).toBeGreaterThan(2); });
+});
+describe('tests come round again', () => {
+  it('brings one up after seven weeks, not before, and not in an easy week', () => { const d = world(up); d.plan = makePlan({ profile: d.profile, lib, settings: d.settings, injuries: [], sessions: up, today: T, id: 'p' }); const run = (ago: number) => { d.marks = [{ id: 'm', markId: 'dead-hang-test', value: 48, day: addDays(T, -ago) }] as never; return OBSERVERS.find((x) => x.type === 'test-due')!.run(context(d, lib, T, 12)); }; expect(run(20)).toBeNull(); expect(run(56)!.lines[0]).toContain('48 s'); expect(run(56)!.lines.length).toBeGreaterThanOrEqual(8); expect(run(300)).toBeNull(); });
 });
