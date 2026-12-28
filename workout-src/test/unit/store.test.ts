@@ -68,3 +68,12 @@ describe('backups', () => {
     expect(r.report?.reps).toBe(raw.sessions.flatMap((s: any) => s.exercises.flatMap((e: any) => e.sets)).filter((s: any) => s.kind !== 'warmup').reduce((a: number, s: any) => a + (s.actual.reps ?? 0), 0));
   });
 });
+describe('clearing workouts', () => {
+  it('removes everything logged, keeps everything he set up, and calls no earlier day missed', async () => {
+    const { clearWorkouts } = await import('../../src/store/clear'); const { world, mkSession, mkLog, lib, T } = await import('./helpers'); const { makePlan } = await import('../../src/engine/planner'); const { repairWeek } = await import('../../src/engine/week'); const { buildSession } = await import('../../src/engine/session');
+    const d = world([mkSession(3, [mkLog('bench-press', [{ lb: 135, reps: 5, rir: 2 }])])]); d.profile = { ...d.profile, days: [0, 1, 2, 3, 4, 5, 6], bans: ['deadlift'] }; d.plan = makePlan({ profile: d.profile, lib, settings: d.settings, injuries: [], sessions: d.sessions, today: '2027-01-04', id: 'p' }); d.weights = [{ id: 'w', day: T, kg: 75 } as never]; d.injuries = [{ id: 'i', region: 'calf', status: 'active', checks: [], startedOn: T } as never]; d.marks = [{ id: 'm' } as never]; d.archive = [{ id: 'v1:sessions', rows: [1] }];
+    const before = JSON.stringify(d), c = clearWorkouts(d, T, `${T}T12:00:00.000Z`);
+    expect(JSON.stringify(d)).toBe(before); for (const k of ['sessions', 'forecasts', 'events', 'marks', 'checkins', 'archive'] as const) expect(c[k]).toEqual([]);
+    expect(c.profile).toEqual(d.profile); expect(c.weights).toEqual(d.weights); expect(c.injuries).toEqual(d.injuries); expect(c.plan!.templates).toEqual(d.plan.templates); expect(repairWeek(c, lib, T)).toBeNull(); expect(buildSession(c, lib, T, c.plan!.templates[0].id, `${T}T12:00:00.000Z`).session.exercises.every((e) => e.rx!.action === 'start' || e.rx!.evidence.length === 0)).toBe(true);
+  });
+});

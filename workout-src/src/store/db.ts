@@ -40,6 +40,7 @@ export async function saveSnapshot(db: IDBDatabase, data: AppData, why: string, 
   const keys = (await req(s.getAllKeys())).sort(); for (const k of keys.slice(0, Math.max(0, keys.length - 5))) s.delete(k);
   await end;
 }
+export async function dropSnapshots(db: IDBDatabase): Promise<void> { const t = db.transaction('snapshots', 'readwrite'), end = done(t); t.objectStore('snapshots').clear(); await end; }
 export const listSnapshots = async (db: IDBDatabase): Promise<Snapshot[]> => (await req(db.transaction('snapshots').objectStore('snapshots').getAll())).reverse();
 
 /** Reads v1 without ever changing it. Resolves null when there is no v1 data, and leaves no empty database behind. */
