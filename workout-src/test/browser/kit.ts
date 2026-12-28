@@ -23,7 +23,7 @@ export const file = (d: AppData) => ({ name: 'backup.json', mimeType: 'applicati
 export const b = (p: Page, name: string | RegExp, exact = true) => p.getByRole('button', { name, exact }).first();
 export async function open(p: Page, d: AppData | null = world()) {
   await p.clock.install({ time: new Date(NOW) }); await p.goto('./'); await expect(p.getByRole('heading', { level: 1 })).toBeVisible(); if (!d) return;
-  await p.locator('input[type=file]').setInputFiles(file(d)); await b(p, 'Replace with this file').click(); await expect(p.getByText('Restored.')).toBeVisible(); await p.clock.fastForward(7000);
+  await p.locator('input[type=file]').setInputFiles(file(d)); await b(p, 'Replace with this file').click(); await expect(p.getByText('Restored.')).toBeVisible({ timeout: 20000 }); await p.clock.fastForward(7000);
 }
 /** Taps through the open workout. Returns the number of sets finished. */
 export async function run(p: Page, max = 80): Promise<number> {

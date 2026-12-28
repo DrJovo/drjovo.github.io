@@ -65,7 +65,7 @@ export type Boot = { data: AppData; db: IDBDatabase; how: 'loaded' | 'fresh' | '
 /** Opens v2, upgrading from v1 the first time. Safe to repeat: the single final write is the only point of no return. */
 export async function boot(now: string): Promise<Boot> {
   const db = await openDb(), cur = await loadAll(db, now);
-  if (!cur.empty) { cur.data.active = newest(cur.data.active, readWal()); return { data: cur.data, db, how: 'loaded', dropped: cur.dropped }; }
+  if (!cur.empty) { const w = readWal(); cur.data.active = newest(cur.data.active, w && cur.data.sessions.some((s) => s.id === w.session.id) ? null : w); return { data: cur.data, db, how: 'loaded', dropped: cur.dropped }; }
   const old = await readV1();
   if (!old) return { data: cur.data, db, how: 'fresh', dropped: 0 };
   const { data, report } = convertV1(old.data, now, 'device', old.active as Record<string, unknown> | null);

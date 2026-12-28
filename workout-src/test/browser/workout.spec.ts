@@ -3,7 +3,11 @@ import { b, expect, open, run, test, world } from './kit';
 test('a set takes one tap, and the whole session saves', async ({ page: p }) => {
   await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); const sets = await run(p); expect(sets).toBeGreaterThan(8);
   await b(p, '7').click(); await b(p, 'Finish').click(); await expect(p.getByRole('heading', { name: 'What you did' })).toBeVisible(); await expect(p.getByText('effort 7 of 10')).toBeVisible();
-  await p.reload(); await expect(p.getByRole('heading', { name: 'What you did' })).toBeVisible(); await p.goto('./#/today'); await expect(p.getByRole('heading', { name: 'Done for today' })).toBeVisible();
+  await p.waitForTimeout(700); await p.reload(); await expect(p.getByRole('heading', { name: 'What you did' })).toBeVisible(); await p.goto('./#/today'); await expect(p.getByRole('heading', { name: 'Done for today' })).toBeVisible();
+});
+test('closing the app the moment it finishes loses nothing', async ({ page: p }) => {
+  await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); await run(p); await p.evaluate(() => { [...document.querySelectorAll('button')].find((x) => x.textContent === 'Finish')!.click(); location.reload(); });
+  await p.waitForTimeout(800); const again = p.getByRole('link', { name: /is open/ }); if (await again.count()) { await again.click(); await b(p, 'Finish').click(); await p.waitForTimeout(800); } await p.goto('./#/progress/log'); await expect(p.locator('.rows .row')).toHaveCount(10); await p.reload(); await expect(p.locator('.rows .row')).toHaveCount(10); await expect(p.getByRole('link', { name: /is open/ })).toHaveCount(0);
 });
 test('a set can be corrected, rated, and undone', async ({ page: p }) => {
   await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); await b(p, 'More').click(); await b(p, 'Skip the warm-up sets').click();

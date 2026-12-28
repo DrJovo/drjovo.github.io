@@ -32,7 +32,7 @@ class Store {
   subscribe(f: () => void) { this.subs.add(f); return () => void this.subs.delete(f); }
   emit() { for (const f of this.subs) f(); }
   say(text: string, undo?: () => void) { this.toast = { text, undo, at: this.now() }; this.emit(); }
-  set<K extends Single>(k: K, v: AppData[K]) { this.data = { ...this.data, [k]: v }; if (k === 'active') writeWal(v as Active | null); this.write({ set: k, value: v }); }
+  set<K extends Single>(k: K, v: AppData[K]) { this.data = { ...this.data, [k]: v }; if (k === 'active' && v) writeWal(v as Active); this.write({ set: k, value: v }); }
   put<K extends Collection>(k: K, ...recs: AppData[K][number][]) {
     let list = this.data[k] as Row[]; for (const r of recs as Row[]) { const i = list.findIndex((x) => x.id === r.id); list = i < 0 ? [...list, r] : list.map((x, j) => (j === i ? r : x)); this.write({ put: k, rec: r }); }
     this.data = { ...this.data, [k]: list }; if (k === 'custom') this.relib(); this.emit();
@@ -42,7 +42,7 @@ class Store {
   private write(c: Change) { this.queue.push(c); this.emit(); void this.flush(); }
   async flush() {
     if (this.busy || !this.db) return; this.busy = true;
-    try { while (this.queue.length) { const batch = this.queue.splice(0); try { await writeChanges(this.db, batch); this.failed = ''; } catch (e) { this.queue.unshift(...batch); try { this.db = await openDb(); await writeChanges(this.db, this.queue.splice(0)); this.failed = ''; } catch (e2) { this.failed = (e2 as Error).name === 'QuotaExceededError' ? 'This phone is out of storage. Export a backup now.' : `Could not save: ${(e as Error).message}`; this.emit(); break; } } } this.channel?.postMessage('changed'); } finally { this.busy = false; }
+    try { while (this.queue.length) { const batch = this.queue.splice(0); try { await writeChanges(this.db, batch); this.failed = ''; if (!this.data.active) writeWal(null); } catch (e) { this.queue.unshift(...batch); try { this.db = await openDb(); await writeChanges(this.db, this.queue.splice(0)); this.failed = ''; } catch (e2) { this.failed = (e2 as Error).name === 'QuotaExceededError' ? 'This phone is out of storage. Export a backup now.' : `Could not save: ${(e as Error).message}`; this.emit(); break; } } } this.channel?.postMessage('changed'); } finally { this.busy = false; }
   }
   /** Swaps in a whole new data set after keeping a safety copy of the old one. */
   async replace(d: AppData, why: string) { await saveSnapshot(this.db!, this.data, why, this.stamp()); await writeAll(this.db!, d); writeWal(d.active); this.data = d; this.relib(); this.channel?.postMessage('changed'); this.emit(); }
