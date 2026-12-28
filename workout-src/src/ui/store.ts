@@ -42,7 +42,7 @@ class Store {
   private write(c: Change) { this.queue.push(c); this.emit(); void this.flush(); }
   async flush() {
     if (this.busy || !this.db) return; this.busy = true;
-    try { while (this.queue.length) { const batch = this.queue.splice(0); try { await writeChanges(this.db, batch); this.failed = ''; if (!this.data.active) writeWal(null); } catch (e) { this.queue.unshift(...batch); try { this.db = await openDb(); await writeChanges(this.db, this.queue.splice(0)); this.failed = ''; } catch (e2) { this.failed = (e2 as Error).name === 'QuotaExceededError' ? 'This phone is out of storage. Export a backup now.' : `Could not save: ${(e as Error).message}`; this.emit(); break; } } } this.channel?.postMessage('changed'); } finally { this.busy = false; }
+    try { while (this.queue.length) { const batch = this.queue.splice(0); try { await writeChanges(this.db, batch); this.failed = ''; if (!this.data.active && !this.queue.length) writeWal(null); /* only once the finished session itself is stored */ } catch (e) { this.queue.unshift(...batch); try { this.db = await openDb(); await writeChanges(this.db, this.queue.splice(0)); this.failed = ''; } catch (e2) { this.failed = (e2 as Error).name === 'QuotaExceededError' ? 'This phone is out of storage. Export a backup now.' : `Could not save: ${(e as Error).message}`; this.emit(); break; } } } this.channel?.postMessage('changed'); } finally { this.busy = false; }
   }
   /** Swaps in a whole new data set after keeping a safety copy of the old one. */
   async replace(d: AppData, why: string) { await saveSnapshot(this.db!, this.data, why, this.stamp()); await writeAll(this.db!, d); writeWal(d.active); this.data = d; this.relib(); this.channel?.postMessage('changed'); this.emit(); }
