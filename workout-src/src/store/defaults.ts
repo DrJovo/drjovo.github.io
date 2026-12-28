@@ -4,8 +4,8 @@ import { defaultSettings } from '../domain/units';
 export const FULL_GYM = ['barbell', 'rack', 'bench', 'dumbbell', 'kettlebell', 'cable', 'machine', 'smith', 'trap_bar', 'ez_bar', 'landmine', 'pullup_bar', 'dip_station', 'band', 'medicine_ball', 'box', 'ab_wheel', 'ghd', 'plate', 'treadmill', 'bike', 'rower', 'elliptical', 'stair_climber', 'jump_rope', 'open_space', 'wall', 'mat', 'foam_roller'];
 export const PLACE_PRESETS: Place[] = [
   { id: 'gym', name: 'Gym', equipment: FULL_GYM },
-  { id: 'room', name: 'Dorm or bedroom', equipment: ['wall', 'mat'], quiet: true },
-  { id: 'home', name: 'Home', equipment: ['dumbbell', 'band', 'wall', 'mat'] },
+  { id: 'room', name: 'Dorm or bedroom', equipment: ['wall', 'mat', 'backpack'], quiet: true },
+  { id: 'home', name: 'Home', equipment: ['dumbbell', 'band', 'wall', 'mat', 'backpack'] },
   { id: 'outdoors', name: 'Outdoors', equipment: ['open_space', 'pullup_bar', 'track', 'wall'] },
   { id: 'nothing', name: 'Nothing at all', equipment: ['wall'] },
 ];

@@ -3,7 +3,7 @@ import { mean } from '../../src/domain/util';
 import { baseline, run } from './athlete';
 import { ATHLETES } from './athletes';
 
-const long = !!process.env.LONG, SEEDS = long ? ['a', 'b', 'c', 'd', 'e', 'f'] : ['a', 'b'], WEEKS = long ? 52 : 26, rows: string[] = [];
+const long = !!process.env.LONG, SEEDS = long ? ['a', 'b', 'c', 'd', 'e', 'f'] : ['a', 'b', 'c', 'd'], WEEKS = long ? 52 : 26, rows: string[] = [];
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 describe('simulated athletes', () => {
   for (const a of ATHLETES) it(a.name, () => {

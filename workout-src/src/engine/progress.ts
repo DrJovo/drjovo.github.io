@@ -73,7 +73,7 @@ export function prescribe(ex: Exercise, asked: RxSlot, ctx: RxCtx): Prescription
 }
 const plain = (_ex: Exercise, slot: RxSlot, t: SetTarget): Prescription => ({ action: 'hold', reason: 'Steady work, no load to adjust.', limits: [], evidence: [], sets: Array.from({ length: slot.sets }, () => ({ ...t })) });
 /** Strength holds for about three weeks off, then fades. The cut also covers lost feel and tissue tolerance. */
-const cutFor = (gap: number) => (gap < 21 ? 0.04 : gap < 42 ? 0.08 : gap < 90 ? 0.18 : 0.3);
+const cutFor = (gap: number) => (gap < 21 ? 0.05 : gap < 42 ? 0.08 : gap < 90 ? 0.18 : 0.3);
 const COMEBACK_DAYS = 12;
 /** Longest stretch without any training since a lift was last done. Skipping one lift while training others is no layoff, unless it lasts six weeks. */
 export function layoff(sessions: Session[], since: string, today: string): number {
@@ -115,7 +115,10 @@ function loaded(ex: Exercise, slot: RxSlot, ctx: RxCtx, carry: boolean): Prescri
   }
   if (ctx.deload) return make('deload', help ? kg0 : roundLoad(kg0 * 0.9, ex, st, 'down'), Math.max(lo, Math.min(hi, low)), 'Easy week. Fewer sets and a little less weight.');
   if (gap >= COMEBACK_DAYS) {
-    limits.push('gap'); const cut = lighter(cutFor(gap)); if (help || !est) return make('comeback', cut, clamp(low, lo, hi), `${gap} days since the last one, so a little lighter. It comes back fast.`);
+    limits.push('gap');
+    // Under three weeks strength is still there. If the last time was not a fight, only a rep comes off.
+    if (gap < 21 && left !== 0 && !L.sets.some((s) => s.failed)) return make('comeback', kg0, clamp(low - 1, lo, hi), `${gap} days since the last one. Strength keeps that long, so ${say(kg0)} again, without pushing the reps.`);
+    const cut = lighter(cutFor(gap)); if (help || !est) return make('comeback', cut, clamp(low, lo, hi), `${gap} days since the last one, so a little lighter. It comes back fast.`);
     // If the last weight was easy, the lost strength may not need a lighter bar at all.
     const spare = roundLoad(unfelt(ex, loadFor(est.e1rm * Math.exp(-est.sd) * (1 - cutFor(gap)), lo + 5), body), ex, st, 'down'), kg = Math.min(kg0, Math.max(cut, spare)), off = Math.round((1 - kg / kg0) * 100);
     return make('comeback', kg, clamp(low, lo, Math.min(hi, lo + 3)), off > 0 ? `${gap} days since the last one, so about ${off}% off. It comes back fast.` : `${gap} days since the last one. ${say(kg)} was easy enough to pick up where you stopped.`);
@@ -170,7 +173,7 @@ function bodyweight(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
   const reps = L.sets.map((s) => s.reps ?? 0), avg = reps.reduce((a, b) => a + b, 0) / reps.length, low = Math.min(...reps), left = effortLeft(L), gap = layoff(ctx.sessions, xs.at(-1)!.day, ctx.today);
   if (hold) { limits.push('pain'); return make('pain-hold', Math.max(1, Math.floor(low * 0.7)), `You reported pain here on ${shortDay(hold.day)}. Fewer reps until one pain-free session.`); }
   if (ctx.deload) return make('deload', Math.max(1, avg * 0.8), 'Easy week. Fewer sets and reps.');
-  if (gap >= COMEBACK_DAYS) { limits.push('gap'); return make('comeback', Math.max(1, avg * (1 - cutFor(gap) * 1.5)), `${gap} days since the last one, so a few reps fewer.`); }
+  if (gap >= COMEBACK_DAYS) { limits.push('gap'); return make('comeback', Math.max(1, Math.min(avg - 1, avg * (1 - cutFor(gap) * 1.5))), `${gap} days since the last one, so a few reps fewer.`); }
   if (ctx.rough) { limits.push('rough'); return make('hold', avg, 'Same as last time. No increases on a rough day.'); }
   if (low >= hi) { const h = harder(ex, ctx); if (h) return make('harder-variant', low, `${low} on every set. ${h.name} is the next step when you want it.`); }
   if (left === 0) return make('hold', avg, 'That was your limit last time. Same again, a little easier.');
