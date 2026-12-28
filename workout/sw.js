@@ -1,35 +1,24 @@
-/* Generated at build time. Precaches the full app for offline use. */
-const CACHE = 'wm-mw10k3cm';
-const PRECACHE = ["./","./index.html","./assets/index-CcNdoEkq.js","./assets/demo-B7AZBsGX.js","./assets/ibm-plex-mono-latin-400-normal-CvHOgSBP.woff","./assets/ibm-plex-mono-latin-400-normal-DMJ8VG8y.woff2","./assets/ibm-plex-mono-latin-500-normal-CB9ihrfo.woff","./assets/ibm-plex-mono-latin-500-normal-DSY6xOcd.woff2","./assets/ibm-plex-sans-latin-400-normal-CDDApCn2.woff2","./assets/ibm-plex-sans-latin-400-normal-CYLoc0-x.woff","./assets/ibm-plex-sans-latin-500-normal-6ng42L7E.woff2","./assets/ibm-plex-sans-latin-500-normal-BgVn5rGT.woff","./assets/ibm-plex-sans-latin-600-normal-Cu4Hd6ag.woff","./assets/ibm-plex-sans-latin-600-normal-CuJfVYMP.woff2","./assets/index-C-oLeOIq.css","./manifest.webmanifest","./icon.svg","./icon-192.png","./icon-512.png","./icon-maskable-512.png"];
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+/* Built file list and version are filled in by vite.config.ts. */
+const CACHE = 'wm-v2-ndk4rz';
+const FILES = ["./","./assets/Rest-BD3Gr9g_.js","./assets/archivo-latin-standard-normal-BiZWqQLQ.woff2","./assets/index-Ci5SyAwQ.js","./assets/index-z29CM4RZ.css","./assets/injuries-CUoO1Dvl.js","./assets/library-BRB67ecq.js","./assets/library-text-CPwJsvVt.js","./assets/skills-B__4NXyh.js","./assets/sources-Beusmk98.js","./icon-192.png","./icon-512.png","./icon-maskable-512.png","./icon.svg","./manifest.webmanifest"];
+const ours = (k) => k.startsWith('wm-');
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })));
+    // The old app's worker cannot serve these files offline, so replace it at once. A newer v2 waits for his tap.
+    if ((await caches.keys()).some((k) => ours(k) && !k.startsWith('wm-v2-'))) await self.skipWaiting();
+  })());
 });
-self.addEventListener('activate', (event) => {
-  // Only this app's caches: other sites on the same origin (e.g. a GitHub Pages user site) keep theirs.
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('wm-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', (e) => {
+  // This address is shared with other sites, so only this app's caches are touched.
+  e.waitUntil((async () => { for (const k of await caches.keys()) if (ours(k) && k !== CACHE) await caches.delete(k); await self.clients.claim(); })());
 });
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Pages: network first, so a rebuilt app shows up on the next load; the cached copy covers offline.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put('./index.html', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('./index.html'))
-    );
-    return;
-  }
-  // Hashed assets never change, so the cache always wins.
-  event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).catch(() => caches.match('./index.html')))
-  );
+self.addEventListener('message', (e) => { if (e.data === 'apply') self.skipWaiting(); });
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url), scope = new URL(self.registration.scope);
+  if (e.request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  const home = e.request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
+  // A missing file fails as a missing file. It is never answered with the page.
+  e.respondWith((async () => (await (await caches.open(CACHE)).match(home ? './' : e.request, { ignoreSearch: true })) ?? fetch(e.request))());
 });

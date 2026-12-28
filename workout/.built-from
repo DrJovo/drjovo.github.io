@@ -1,0 +1,2 @@
+Generated from workout-src/ (version 2.0.0). Do not edit files here.
+Build again: cd workout-src, then npm run release:check
