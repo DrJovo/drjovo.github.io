@@ -18,8 +18,8 @@ export function Page({ title, tab, back, right, deck, children, label }: Kids & 
     {title && <h1 ref={h} tabIndex={-1}>{title}</h1>}
     {children}
   </main>
-    {s.data.active && !location.hash.startsWith('#/live') && <a class="mini" href="#/live"><span>{s.data.active.session.name} is open</span><span>Go back in</span></a>}
-    {deck ? <div class={`deck${tab ? ' has-nav' : ''}`}>{deck}{tab && <Nav at={tab} />}</div> : tab ? <Nav at={tab} alone /> : null}</div>;
+    <div class="foot">{s.data.active && !location.hash.startsWith('#/live') && <a class="mini" href="#/live"><span>{s.data.active.session.name} is open</span><span>Go back in</span></a>}
+    {deck ? <div class={`deck${tab ? ' has-nav' : ''}`}>{deck}{tab && <Nav at={tab} />}</div> : tab ? <Nav at={tab} alone /> : null}</div></div>;
 }
 export function Sheet({ title, onClose, children }: Kids & { title: string; onClose: () => void }) {
   const d = useRef<HTMLDialogElement>(null);

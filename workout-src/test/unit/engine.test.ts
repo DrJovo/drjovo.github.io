@@ -116,3 +116,9 @@ describe('the bar during a workout', () => {
     fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 80 }), { minLength: 1, maxLength: 8 }), (xs) => { let on: number[] = []; for (const x of xs) { const kg = 45 + x * 5, r = loadBar(on, 45, kg, lb)!; on = r.now; expect(45 + 2 * on.reduce((a, b) => a + b, 0)).toBeCloseTo(kg); } }));
   });
 });
+describe('exercises he wants to keep', () => {
+  const d = world([]), make = (o: { locks?: string[]; prefer?: string[]; days?: number[] }) => makePlan({ profile: { ...d.profile, days: o.days ?? [1, 2, 4, 5], locks: o.locks ?? [] }, lib, settings: d.settings, injuries: [], sessions: [], today: T, id: 'k', prefer: o.prefer }), ids = (p: ReturnType<typeof make>) => p.templates.flatMap((t) => t.slots.map((s) => s.exerciseId));
+  it('a commitment beats a habit, and nothing appears twice in one day', () => {
+    for (const days of [[1, 4], [1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 5, 6]]) { const p = make({ days, locks: ['pull-up'], prefer: ['lat-pulldown', 'neutral-grip-pulldown', 'goblet-squat', 'back-squat', 'bench-press', 'trap-bar-deadlift'] }); expect(ids(p)).toContain('pull-up'); expect(ids(p)).toContain('bench-press'); for (const t of p.templates) expect(new Set(t.slots.map((s) => s.exerciseId)).size).toBe(t.slots.length); }
+  });
+});

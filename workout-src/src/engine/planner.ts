@@ -53,7 +53,7 @@ export function volumeOf(rows: { ex: Exercise; sets: number }[]): Record<string,
 export const slotMinutes = (sets: number, rest: number, role: Role, ex: Exercise) => (ex.measurement === 'cardio' ? 20 : 1.4 + (role === 'main' && usesLoad(ex) ? 3 : 0) + sets * ((ex.laterality === 'unilateral' ? 65 : 40) + rest) / 60);
 export const templateMinutes = (t: Pick<DayTemplate, 'slots'>, lib: Lib) => 4 + sum(t.slots.map((x) => slotMinutes(x.sets, x.restSec, x.role, exOf(lib, x.exerciseId))));
 
-export interface PickCtx { lib: Lib; profile: Profile; injuries: Injury[]; place: Place; sessions: Session[]; today: string; seed: string; used: Map<string, number>; block: number }
+export interface PickCtx { lib: Lib; profile: Profile; injuries: Injury[]; place: Place; sessions: Session[]; today: string; seed: string; used: Map<string, number>; block: number; /** Exercises to stay with if they fit. */ prefer?: Set<string> }
 const MODAL = ['resistance', 'bodyweight', 'core', 'carry', 'power', 'plyometric', 'balance', 'cardio', 'mobility'];
 /** Scores an exercise for a slot. Higher is better, and anything unusable is out before scoring. */
 export function score(ex: Exercise, slot: { role: Role; patterns: string[]; muscles?: string[]; repRange?: [number, number] }, c: PickCtx): number {
@@ -64,7 +64,8 @@ export function score(ex: Exercise, slot: { role: Role; patterns: string[]; musc
   if (slot.muscles) x += slot.muscles.some((m) => ex.primary.includes(m)) ? 2.5 : slot.muscles.some((m) => ex.secondary.includes(m)) ? 0 : -4;
   x += slot.patterns[0] === ex.pattern ? 0.8 : 0;
   x += p.goals.reduce((a, g) => a + (ex.goals.includes(g.kind) ? g.weight * 0.12 : 0), 0) + styleOf(p.style).likes(ex);
-  x += (p.likes.includes(ex.id) ? 3 : 0) + (p.locks.includes(ex.id) ? 50 : 0);
+  // Locked and preferred exercises get one place. After that they compete like the rest.
+  x += (p.likes.includes(ex.id) ? 3 : 0) + (c.used.get(ex.id) ? 0 : p.locks.includes(ex.id) ? 50 : c.prefer?.has(ex.id) ? 20 : 0);
   x -= Math.max(0, ex.difficulty - LEVEL[p.experience] + 1) * 1.6 + (ex.modality === 'power' || ex.modality === 'plyometric' ? 1.5 : 0) + (isTimed(ex) && slot.role !== 'core' ? 2 : 0);
   x -= (c.used.get(ex.id) ?? 0) * 6;
   const last = lastSeen(c.sessions, ex.id);
@@ -82,11 +83,11 @@ export function choose(slot: { role: Role; patterns: string[]; muscles?: string[
   return candidates(slot, c)[0]?.ex ?? candidates({ ...slot, patterns: uniq(slot.patterns.flatMap((p) => NEAR[p] ?? [])) }, c)[0]?.ex ?? null;
 }
 
-export interface PlanInput { profile: Profile; lib: Lib; settings: Settings; injuries: Injury[]; sessions: Session[]; today: string; keep?: Plan | null; id: string; /** Stalled lifts that sit out one block. */ avoid?: string[] }
+export interface PlanInput { profile: Profile; lib: Lib; settings: Settings; injuries: Injury[]; sessions: Session[]; today: string; keep?: Plan | null; id: string; /** Stalled lifts that sit out one block. */ avoid?: string[]; prefer?: string[] }
 export function makePlan(inp: PlanInput): Plan {
   const { profile: p, lib, today } = inp, days = [...p.days].sort(by((d) => (d + 6) % 7)), place = p.places.find((x) => x.id === p.placeId) ?? p.places[0], style = styleOf(p.style), block = inp.keep ? inp.keep.block + 1 : 0;
   const targets = volumeTargets(p), used = new Map<string, number>(), names = SPLIT[clamp(days.length, 1, 7)];
-  const ctx: PickCtx = { lib, profile: p, injuries: inp.injuries, place, sessions: inp.sessions, today, seed: `${inp.id}:${block}`, used, block };
+  const ctx: PickCtx = { lib, profile: p, injuries: inp.injuries, place, sessions: inp.sessions, today, seed: `${inp.id}:${block}`, used, block, ...(inp.prefer?.length ? { prefer: new Set(inp.prefer) } : {}) };
   const anchors = inp.keep?.anchors ?? []; for (const id of inp.avoid ?? []) if (!p.locks.includes(id)) used.set(id, 2);
   const templates: DayTemplate[] = names.map((n, i): DayTemplate => {
     const d = DAYS[n], defs = style.id === 'minimal' ? d.slots.filter((x) => x.role === 'main' || x.role === 'secondary') : d.slots;

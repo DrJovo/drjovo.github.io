@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Exercise, ExerciseText } from '../domain/types';
-import { showAmount, showLoad, showNum, usesLoad } from '../domain/units';
+import { showAmount, showLoad, toUnit, usesLoad } from '../domain/units';
 import { shortDay } from '../domain/util';
 import { topSet } from '../coach/context';
 import { exOf, exposures, usable } from '../engine/lib';
@@ -42,7 +42,7 @@ export function ExercisePage({ id }: { id: string }) {
     {t && <p class="gap-s">{t.description}</p>}
     <div class="seg gap-s" role="group" aria-label="How you feel about it"><button aria-pressed={p.likes.includes(id)} onClick={() => flip('likes')}>I like it</button><button aria-pressed={p.locks.includes(id)} onClick={() => flip('locks')}>Always keep</button><button aria-pressed={p.bans.includes(id)} onClick={() => flip('bans')}>Never plan</button></div>
     {inPlan.length > 0 && <p class="mut sm gap-s">In your plan: {inPlan.join(', ')}</p>}
-    {hist.length > 0 && <section class="gap"><h2>Your history</h2>{pts.length > 2 && <Line points={pts.slice(-24)} label={loaded ? 'Estimated best single, from your work sets' : ex.measurement === 'hold' || ex.measurement === 'timed' ? 'Longest set, seconds' : 'Best set, reps'} fmt={(v) => (loaded ? `${showNum(Math.round(v), u)} ${u}` : String(v))} />}
+    {hist.length > 0 && <section class="gap"><h2>Your history</h2>{pts.length > 2 && <Line points={pts.slice(-24)} label={loaded ? 'Estimated best single, from your work sets' : ex.measurement === 'hold' || ex.measurement === 'timed' ? 'Longest set, seconds' : 'Best set, reps'} fmt={(v) => (loaded ? `${Math.round(toUnit(v, u))} ${u}` : String(v))} />}
       <table class="ledger gap-s"><tbody>{hist.slice(-6).reverse().map((h) => <tr><td>{shortDay(h.day)}</td><td>{h.sets.map((q) => showAmount(q, ex, u)).filter((x, i, a) => a.indexOf(x) === i).join(', ')}</td><td>{h.sets.length} sets</td></tr>)}</tbody></table>{loaded && <p class="mut sm gap-s">Heaviest set: {showLoad(Math.max(...hist.map((h) => topSet(h).kg ?? 0)), u, ex)}</p>}</section>}
     <section class="gap"><h2>How to do it</h2><HowTo ex={ex} /></section>
     {other.length > 0 && <section class="gap"><h2>Close relatives</h2><ul class="rows gap-s">{[...new Set(other)].slice(0, 8).map((x) => <Row title={exOf(s.lib, x).name} sub={ex.progressions.includes(x) ? 'Harder' : ex.regressions.includes(x) ? 'Easier' : 'Instead'} href={`#/ex/${x}`} />)}</ul></section>}

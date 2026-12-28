@@ -102,6 +102,8 @@ export function convertV1(v1: V1Data, now: Stamp, from: 'device' | 'file', activ
     const day = stamp(g.createdAt, now).slice(0, 10), t = g.target;
     return tidy<Commitment>({ id: String(g.id), title: str(g.title) ?? 'Goal', metric: t.metric === 'reps' ? 'reps' : t.exerciseId ? 'load' : 'mark', exerciseId: str(t.exerciseId), markId: str(t.benchmarkId), value: t.value, by: t.targetDate, madeOn: day, status: g.status === 'active' ? 'active' : 'met', history: [{ on: day, value: t.value, by: t.targetDate }] });
   });
+  // What he committed to has a place in every plan.
+  data.profile.locks = uniq([...data.profile.locks, ...data.commitments.filter((c) => c.status === 'active' && c.exerciseId).map((c) => c.exerciseId!)]);
   data.marks = rows(v1.benchmarks).filter((b) => isDay(b.date) && num(b.value) != null).map((b) => ({ id: String(b.id), markId: String(b.benchmarkId), day: b.date, value: b.value }));
   data.weights = rows(v1.bodyweights).filter((b) => isDay(b.date) && num(b.kg) != null).map((b) => ({ id: String(b.id), day: b.date, kg: b.kg }));
   data.custom = rows(v1.customExercises).filter((x) => str(x.id) && str(x.name)).map((x) => ({ ...(x as Exercise), custom: true }));
