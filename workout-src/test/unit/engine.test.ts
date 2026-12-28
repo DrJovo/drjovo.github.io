@@ -129,3 +129,6 @@ describe('a new plan asks for more sets than he is used to', () => {
 describe('a tested best', () => {
   it('sets the first pull-up session', () => { const d = world([]); d.marks = [{ id: 'm', markId: 'max-pullups', value: 7, day: '2027-02-10', at: '2027-02-10T10:00:00.000Z' } as never]; const p = prescribe(exOf(lib, 'pull-up'), { role: 'main', sets: 3, repRange: [3, 8], restSec: 120 }, ctxOf(d)); expect(p.sets[0].reps).toBe(5); expect(p.reason).toContain('7'); });
 });
+describe('open sets', () => {
+  it('never ask for more than twenty reps', () => { for (const id of ['back-squat', 'bench-press', 'lat-pulldown', 'dumbbell-curl']) for (const hi of [5, 8, 12, 15]) for (const s of rx([], id, {}, { role: 'main', sets: 3, repRange: [hi - 3, hi], restSec: 120 }).sets) if (s.open) expect(s.repsMax).toBeLessThanOrEqual(20); });
+});

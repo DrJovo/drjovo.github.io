@@ -21,6 +21,8 @@ export interface Estimate { e1rm: number; sd: number; n: number; day: string }
 export function toFailure(s: SetLog, bias: number): { reps: number; sd: number } {
   // Past 20 reps the curve says little beyond "far too light", so longer sets count as 20.
   const reps = Math.min(20, s.reps ?? 0); if (s.reps! > 20) return { reps: 21, sd: 1.5 };
+  // An open set that reached its stop had more in it. Nobody knows how much, and long sets flatter the formula, so count it as 21 at most.
+  if (s.target.open && reps >= (s.target.repsMax ?? 99) && (s.rir == null || s.rir >= 3)) return { reps: Math.min(21, reps + 3), sd: 1.5 };
   if (s.failed) return { reps, sd: 0.4 };
   if (s.rir == null) return { reps: reps + 2, sd: 1.8 };
   if (s.rirSource === 'v1-maybe-default') return { reps: reps + s.rir, sd: 1.8 };
@@ -29,7 +31,7 @@ export function toFailure(s: SetLog, bias: number): { reps: number; sd: number }
 function observe(x: Exposure, ex: Exercise, body: number, bias: number): { log: number; sd: number; floor: boolean } | null {
   const seen = x.sets.filter((s) => s.quality === 'normal' && (s.reps ?? 0) >= 1 && feltKg(ex, s.kg ?? 0, body) > 0).map((s) => {
     const f = toFailure(s, bias);
-    return { log: Math.log(oneRm(feltKg(ex, s.kg ?? 0, body), f.reps)), sd: Math.hypot(f.sd / (30 + f.reps), 0.02, Math.max(0, f.reps - 8) * 0.004), floor: !s.failed && (s.rir == null || s.rir >= 4 || s.rirSource === 'v1-maybe-default') && !(s.target.repsMax! >= 30) };
+    return { log: Math.log(oneRm(feltKg(ex, s.kg ?? 0, body), f.reps)), sd: Math.hypot(f.sd / (30 + f.reps), 0.02, Math.max(0, f.reps - 8) * 0.004), floor: !s.failed && (s.rir == null || s.rir >= 4 || s.rirSource === 'v1-maybe-default') && !s.target.open };
   });
   // Sets that stop at the prescribed reps only show a floor, so the most convincing set speaks for the session instead of an average.
   return seen.length ? seen.reduce((a, b) => (b.log - 0.5 * b.sd > a.log - 0.5 * a.sd ? b : a)) : null;

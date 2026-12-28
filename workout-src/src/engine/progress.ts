@@ -36,7 +36,7 @@ const typical = (x: Exposure) => median(x.sets.map((s) => s.kg ?? 0));
 /** Lowest honest rating of the session. Defaults carried over from v1 do not count as a rating. */
 const effortLeft = (x: Exposure): number | null => {
   // An open set is meant to end near the limit. What matters is how much was left at the reps that were asked for.
-  const extra = (s: Exposure['sets'][number]) => (s.target.repsMax != null && s.target.repsMax >= 30 ? Math.max(0, (s.reps ?? 0) - (s.target.reps ?? 0)) : 0), r = x.sets.filter((s) => (s.rir != null && s.rirSource !== 'v1-maybe-default') || extra(s) >= 2).map((s) => (s.rir ?? 0) + extra(s));
+  const extra = (s: Exposure['sets'][number]) => (s.target.open ? Math.max(0, (s.reps ?? 0) - (s.target.reps ?? 0)) : 0), r = x.sets.filter((s) => (s.rir != null && s.rirSource !== 'v1-maybe-default') || extra(s) >= 2).map((s) => (s.rir ?? 0) + extra(s));
   return x.sets.some((s) => s.failed && !extra(s)) ? 0 : r.length ? Math.min(...r) : null;
 };
 
@@ -44,6 +44,8 @@ const effortLeft = (x: Exposure): number | null => {
 const START: Record<string, number> = { bench: 0.65, squat: 0.9, deadlift: 1.1, ohp: 0.42, row: 0.62, pullup: 0.7, clean: 0.5 };
 /** Sessions in which a lift is still finding its weight: the last set is open and steps may be larger. */
 export const CALIBRATE = 3;
+/** An open set ends here even when there is more. Past twenty reps the strength estimate learns nothing new. */
+export const stopAt = (hi: number) => clamp(hi + 10, 15, 20);
 const SCALE = { new: 0.8, novice: 1, intermediate: 1.4, advanced: 1.8 };
 export function seedEstimate(ctx: RxCtx, ex: Exercise): { est: Estimate; from: string | null } | null {
   const ref = ex.strengthRef, body = ctx.profile.kg ?? 72; if (!ref) return null;
@@ -83,18 +85,18 @@ function loaded(ex: Exercise, slot: RxSlot, ctx: RxCtx, carry: boolean): Prescri
   const { settings: st, today } = ctx, body = ctx.profile.kg ?? 72, [lo, hi] = carry ? [1, 1] : slot.repRange, u = st.units, help = ex.loading === 'assisted';
   const all = usable(exposures(ctx.sessions, ex.id)), xs = all.filter((x) => !x.session.deload), L = xs.at(-1), step = grid(ex, st).step, limits: string[] = [];
   const say = (kg: number) => showLoad(kg, u, ex), hold = painHold(ctx.sessions, ex), pushing = ctx.profile.push, tr = targetRir(pushing, ex, slot.role, false);
-  const est = estimate(ctx.sessions, ex, body, ctx.bias, today) ?? undefined, finding = xs.length < CALIBRATE;
+  const est = estimate(ctx.sessions, ex, body, ctx.bias, today) ?? undefined, finding = xs.length < CALIBRATE, stop = stopAt(hi);
   const make = (action: Prescription['action'], kg: number, reps: number, reason: string): Prescription => {
     kg = roundLoad(Math.max(0, kg), ex, st, help ? 'up' : 'near'); const n = action === 'deload' ? Math.max(1, Math.round(slot.sets * 0.6)) : slot.sets, r = clamp(Math.round(reps), 1, 30);
     const open = !carry && ((slot.role === 'main' && pushing !== 'steady') || finding) && !['pain-hold', 'deload', 'comeback'].includes(action) && !ctx.rough && !['olympic', 'jump'].includes(ex.pattern);
-    const sets = Array.from({ length: n }, (_, i): SetTarget => { const last = i === n - 1, rir = action === 'pain-hold' || action === 'deload' ? 4 : action === 'start' ? 3 : targetRir(pushing, ex, slot.role, last); return carry ? { meters: 30, kg, rir } : { reps: r, ...(open && last ? { repsMax: 30 } : {}), kg, rir }; });
+    const sets = Array.from({ length: n }, (_, i): SetTarget => { const last = i === n - 1, rir = action === 'pain-hold' || action === 'deload' ? 4 : action === 'start' ? 3 : targetRir(pushing, ex, slot.role, last); return carry ? { meters: 30, kg, rir } : { reps: r, ...(open && last ? { repsMax: stop, open: true } : {}), kg, rir }; });
     const out: Prescription = { action, reason, limits, evidence: L ? [L.session.id] : [], sets };
     // Only call a number when there is something to base it on. Long sets and new lifts say too little.
     if (open && slot.role === 'main' && est && L && est.n >= 3 && est.sd < 0.07 && (L.sets.at(-1)!.reps ?? 99) <= 15) {
       // Mostly his own last set carried over to today's weight, which already contains fatigue and where he stops. The strength estimate steadies it.
       const l = L.sets.at(-1)!, prev = l.reps ?? r, own = repsAt(oneRm(feltKg(ex, l.kg ?? 0, body), prev), feltKg(ex, kg, body)), model = repsAt(est.e1rm, feltKg(ex, kg, body)) - 1 - 0.45 * (n - 1);
       const raw = (l.quality === 'normal' ? 0.7 * own + 0.3 * model : model) + 0.2 + (ctx.drift?.(ex.id) ?? 0);
-      out.forecast = { reps: Math.round(clamp(raw, 1, 30)), sd: Math.max(1, est.sd * 30 + 0.6), naive: prev };
+      out.forecast = { reps: Math.round(clamp(raw, 1, stop)), sd: Math.max(1, est.sd * 30 + 0.6), naive: prev };
     }
     return out;
   };
@@ -158,7 +160,7 @@ function bodyweight(ex: Exercise, slot: RxSlot, ctx: RxCtx): Prescription {
   const xs = usable(exposures(ctx.sessions, ex.id)), L = xs.filter((x) => !x.session.deload).at(-1), [lo, hi] = slot.repRange, limits: string[] = [], hold = painHold(ctx.sessions, ex);
   const make = (action: Prescription['action'], reps: number, reason: string): Prescription => {
     const n = action === 'deload' ? Math.max(1, Math.round(slot.sets * 0.6)) : slot.sets, open = slot.role === 'main' && ctx.profile.push !== 'steady' && ['reps-up', 'hold'].includes(action) && !ctx.rough;
-    const out: Prescription = { action, reason, limits, evidence: L ? [L.session.id] : [], sets: Array.from({ length: n }, (_, i): SetTarget => ({ reps: Math.max(1, Math.round(reps)), ...(open && i === n - 1 ? { repsMax: 60 } : {}), rir: targetRir(ctx.profile.push, ex, slot.role, i === n - 1) })) };
+    const out: Prescription = { action, reason, limits, evidence: L ? [L.session.id] : [], sets: Array.from({ length: n }, (_, i): SetTarget => ({ reps: Math.max(1, Math.round(reps)), ...(open && i === n - 1 ? { repsMax: 60, open: true } : {}), rir: targetRir(ctx.profile.push, ex, slot.role, i === n - 1) })) };
     if (open && L && xs.length >= 2) { const prev = L.sets.at(-1)!.reps ?? reps, bump = xs.length >= 3 ? 0.35 : 0; out.forecast = { reps: Math.max(1, Math.round(prev + bump + (ctx.drift?.(ex.id) ?? 0))), sd: 1.5, naive: prev }; }
     return out;
   };

@@ -67,7 +67,7 @@ export const startHold = (a: Active, now: number) => step(a, now, (n) => { n.hol
 export const jump = (a: Active, i: number, now: number) => step(a, now, (n) => { n.at = i; n.phase = 'set'; const e = n.session.exercises[i]; delete e.skipped; delete n.draft; delete n.holdFrom; });
 const settle = (n: Active) => { if (!current(n)) { const x = nextIndex(n); n.at = x.at; } delete n.draft; delete n.holdFrom; if (n.at < 0) n.phase = 'rest'; };
 export const skipExercise = (a: Active, i: number, now: number) => step(a, now, (n) => { n.session.exercises[i].skipped = true; settle(n); });
-export const addSet = (a: Active, i: number, now: number) => step(a, now, (n) => { const e = n.session.exercises[i], l = e.sets.filter((s) => s.kind === 'work').at(-1); if (l) { const { repsMax: _r, ...target } = l.target; e.sets.push({ id: `${e.id}:x${e.sets.length}`, kind: 'work', target, done: false, rir: null, quality: 'normal' }); if (n.at < 0) { n.at = i; n.phase = 'set'; } } });
+export const addSet = (a: Active, i: number, now: number) => step(a, now, (n) => { const e = n.session.exercises[i], l = e.sets.filter((s) => s.kind === 'work').at(-1); if (l) { const { repsMax: _r, open: _o, ...target } = l.target; e.sets.push({ id: `${e.id}:x${e.sets.length}`, kind: 'work', target, done: false, rir: null, quality: 'normal' }); if (n.at < 0) { n.at = i; n.phase = 'set'; } } });
 export const dropSet = (a: Active, i: number, now: number) => step(a, now, (n) => { const e = n.session.exercises[i], k = e.sets.map((s) => !s.done && s.kind === 'work').lastIndexOf(true); if (k >= 0) e.sets.splice(k, 1); settle(n); });
 export const skipWarmups = (a: Active, now: number) => step(a, now, (n) => { const e = n.session.exercises[n.at]; e.sets = e.sets.filter((s) => s.done || s.kind === 'work'); });
 export const later = (a: Active, i: number, now: number) => step(a, now, (n) => { const [e] = n.session.exercises.splice(i, 1); delete e.group; n.session.exercises.push(e); n.at = Math.min(i, n.session.exercises.length - 1); settle(n); });
@@ -85,7 +85,7 @@ export function swap(a: Active, i: number, log: ExerciseLog, reason: SwapReason,
 export function hurt(a: Active, i: number, level: PainLevel, region: string | undefined, lib: Lib, st: Settings, now: number): Active {
   return step(a, now, (n) => {
     const e = n.session.exercises[i], ex = exOf(lib, e.exerciseId); e.pain = { level, ...(region ? { region } : {}), at: new Date(now).toISOString() }; delete n.offer; delete n.draft;
-    for (const s of e.sets) { if (s.done && s.kind === 'work' && s === e.sets.filter((x) => x.done).at(-1)) s.quality = 'pain'; if (!s.done) { delete s.target.repsMax; s.target.rir = 4; if (usesLoad(ex) && s.target.kg != null) s.target.kg = roundLoad(ex.loading === 'assisted' ? s.target.kg * 1.2 : s.target.kg * (level === 1 ? 0.85 : 0.7), ex, st, ex.loading === 'assisted' ? 'up' : 'down'); } }
+    for (const s of e.sets) { if (s.done && s.kind === 'work' && s === e.sets.filter((x) => x.done).at(-1)) s.quality = 'pain'; if (!s.done) { delete s.target.repsMax; delete s.target.open; s.target.rir = 4; if (usesLoad(ex) && s.target.kg != null) s.target.kg = roundLoad(ex.loading === 'assisted' ? s.target.kg * 1.2 : s.target.kg * (level === 1 ? 0.85 : 0.7), ex, st, ex.loading === 'assisted' ? 'up' : 'down'); } }
     if (level === 3) { e.skipped = true; settle(n); }
   });
 }

@@ -74,7 +74,7 @@ export function run(a: Athlete, seed: string, weeks = 52, simple?: typeof baseli
         perform(b, ex, set, k++, truth, out, e); if (hurt) set.quality = 'pain';
         if (a.chaos && b.r() < 0.05) { set.kg = (set.kg ?? 0) * 10; set.quality = 'suspicious'; } hooks.set?.(d, s, set.id, today);
         if (hurt >= 3) break;
-        if (k === 1 && !rx) { const adj = adjustRest(ex, set.target, { reps: set.reps, kg: set.kg, rir: set.rir, failed: set.failed }, e.repRange ?? [8, 12], d.settings, !!hurt, e.rx?.action === 'start'); if (adj && b.r() < 0.6) for (const y of e.sets) if (!y.done) y.target = { ...y.target, kg: adj.kg }; }
+        if ((k === 1 || e.rx?.action === 'start') && !rx) { const adj = adjustRest(ex, set.target, { reps: set.reps, kg: set.kg, rir: set.rir, failed: set.failed }, e.repRange ?? [8, 12], d.settings, !!hurt, e.rx?.action === 'start'); if (adj && b.r() < 0.6) for (const y of e.sets) if (!y.done) y.target = { ...y.target, kg: adj.kg }; }
       }
       if (hurt) e.pain = { level: hurt as 1 | 2 | 3, at }; b.train(ex, truth);
     }
@@ -94,7 +94,7 @@ function perform(b: Body, ex: Exercise, set: SetLog, k: number, truth: { left: n
   else { const id = ex.id; if (!b.reps.has(id)) b.reps.set(id, Math.max(3, (ex.repRange?.[1] ?? 12) * 0.8 / Math.max(1, ex.difficulty - 1))); cap = b.reps.get(id)! * (1 + (b.gain.get(b.key(ex)) ?? 0) * 2.5) * noise; }
   cap = Math.floor(cap * (1 - 0.055 * k * (150 / Math.max(75, e.restSec)) ** 0.5)); set.kg = t.kg;
   const want = t.reps ?? 8, open = t.repsMax != null || a.toFailure, stop = a.toFailure ? 0 : t.repsMax != null ? Math.max(0, (t.rir ?? 1) + Math.round(b.norm() * 0.5) + (a.says ? -a.says : 0)) : 0;
-  const did = Math.max(0, open ? Math.max(Math.min(want, cap), cap - stop) : Math.min(want, cap)); set.reps = Math.min(did, 60); const left = cap - did;
+  const did = Math.max(0, open ? Math.max(Math.min(want, cap), cap - stop) : Math.min(want, cap)); set.reps = Math.min(did, t.repsMax ?? 60); const left = cap - set.reps;
   if (did < want) { set.failed = left <= 0; out.missed++; }
   if (left <= 0) { out.fails++; if (RISK.includes(ex.pattern) && ex.loading === 'barbell') out.risky++; }
   if (b.r() < (a.rates ?? 0.8)) { set.rir = clamp(Math.round(left + (a.says ?? 0) + b.norm() * 0.6), 0, 5); set.rirSource = 'rated'; }

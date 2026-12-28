@@ -27,7 +27,7 @@ export type Quality = 'normal' | 'suspicious' | 'pain' | 'technique';
 /** null rir always means "not rated". v1 pre-filled effort with the target, so those values are only weak evidence. */
 export type RirSource = 'rated' | 'v1' | 'v1-maybe-default';
 
-export interface SetTarget { reps?: number; repsMax?: number; kg?: number; sec?: number; meters?: number; minutes?: number; rir?: number }
+export interface SetTarget { reps?: number; repsMax?: number; /** As many good reps as he has, up to repsMax. */ open?: boolean; kg?: number; sec?: number; meters?: number; minutes?: number; rir?: number }
 export interface SetLog {
   id: string; kind: 'warmup' | 'work'; target: SetTarget; done: boolean;
   reps?: number; kg?: number; sec?: number; meters?: number; minutes?: number;
