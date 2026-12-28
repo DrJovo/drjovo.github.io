@@ -56,13 +56,16 @@ export function buildSession(d: AppData, lib: Lib, today: string, templateId: st
   if (o.only === 'first') { dropped.push(...rows.slice(1).map((r) => r.ex.name)); rows = rows.slice(0, 1); }
   // Too long? Pair small lifts first, then trim sets, then drop what matters least. Main lifts keep their rest.
   if (est() > cap * 1.05) for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) { const a = rows[i], b = rows[j]; if (est() > cap * 1.05 && !a.group && !b.group && a.slot.role !== 'main' && b.slot.role !== 'main' && pairs(a.ex, b.ex)) { a.group = b.group = `g${i}`; rows.splice(j, 1); rows.splice(i + 1, 0, b); } }
+  const cut: typeof rows = [];
   while (est() > cap * 1.05 && rows.length > 1) {
     const fat = rows.filter((r) => r.slot.sets > 2 && (r.slot.role !== 'main' || r.slot.sets > 3)).sort((a, b) => VALUE[a.slot.role] - VALUE[b.slot.role])[0];
     if (fat && est() < cap * 1.35) { fat.slot.sets--; continue; }
     let w = rows.length - 1; for (let i = rows.length - 1; i > 0; i--) if (VALUE[rows[i].slot.role] < VALUE[rows[w].slot.role]) w = i;
-    const [out] = rows.splice(w, 1); dropped.push(out.ex.name); for (const r of rows) if (r.group && r.group === out.group) r.group = undefined;
+    const [out] = rows.splice(w, 1); cut.push(out); dropped.push(out.ex.name); for (const r of rows) if (r.group && r.group === out.group) r.group = undefined;
   }
   while (est() > cap * 1.05 && rows[0]?.slot.sets > 2) rows[0].slot.sets--;
+  // Dropping a big lift can leave a hole. Two sets of it are better than an empty quarter of an hour.
+  for (const r of cut.sort((a, b) => VALUE[b.slot.role] - VALUE[a.slot.role])) { if (est() > cap * 0.85) break; const row = { ...r, group: undefined, slot: { ...r.slot, sets: Math.min(2, r.slot.sets) } }; rows.push(row); if (est() > cap * 1.05) rows.pop(); else dropped.splice(dropped.indexOf(r.ex.name), 1); }
   const warmPatterns = new Set<string>();
   const exercises = rows.map((r, n) => {
     const rx = (o.rx ?? prescribe)(r.ex, r.slot, ctx), kg = rx.sets[0]?.kg ?? 0, fam = `${r.ex.pattern}`.replace(/horizontal_|vertical_/, ''), log = toLog(r.ex, r.slot, rx, sid(today, n, 0), warmups(r.ex, kg, d.settings, warmPatterns.has(fam)));

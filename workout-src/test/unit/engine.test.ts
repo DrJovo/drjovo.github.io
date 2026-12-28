@@ -132,3 +132,6 @@ describe('a tested best', () => {
 describe('open sets', () => {
   it('never ask for more than twenty reps', () => { for (const id of ['back-squat', 'bench-press', 'lat-pulldown', 'dumbbell-curl']) for (const hi of [5, 8, 12, 15]) for (const s of rx([], id, {}, { role: 'main', sets: 3, repRange: [hi - 3, hi], restSec: 120 }).sets) if (s.open) expect(s.repsMax).toBeLessThanOrEqual(20); });
 });
+describe('short on time', () => {
+  it('uses the minutes he has instead of leaving a hole', () => { const d = plan({ days: [1, 2, 4, 5], minutes: 75, style: 'muscle' }); for (const minutes of [20, 30, 45]) for (const t of d.plan!.templates) { const b = buildSession(d, lib, T, t.id, `${T}T17:00:00.000Z`, { minutes }); expect(b.minutes).toBeGreaterThan(minutes * 0.6); expect(b.minutes).toBeLessThanOrEqual(minutes * 1.1 + 1); } });
+});
