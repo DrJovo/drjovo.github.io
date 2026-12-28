@@ -15,7 +15,10 @@ export const defaultSettings = (units: Units = 'lb'): Settings => ({
   dumbbellStepKg: fromUnit(units === 'lb' ? 5 : 2, units), machineStepKg: fromUnit(units === 'lb' ? 10 : 5, units),
 });
 
-export const usesLoad = (ex: Exercise) => ['weight_reps', 'distance_load', 'assisted_reps'].includes(ex.measurement) || ex.loading === 'bodyweight_plus';
+/** Can take a weight at all, such as a belt on pull-ups. */
+export const takesLoad = (ex: Exercise) => ['weight_reps', 'distance_load', 'assisted_reps'].includes(ex.measurement) || ex.loading === 'bodyweight_plus';
+/** Progresses mainly by weight. Plain pull-ups, dips and push-ups progress by reps until he adds weight himself. */
+export const usesLoad = (ex: Exercise) => takesLoad(ex) && (ex.loading !== 'bodyweight_plus' || ex.id.startsWith('weighted'));
 export const isTimed = (ex: Exercise) => ['timed', 'hold', 'intervals'].includes(ex.measurement);
 const EZ = (ex: Exercise) => ex.equipment.includes('ez_bar');
 export const barFor = (ex: Exercise, s: Settings) => (EZ(ex) ? fromUnit(s.units === 'lb' ? 25 : 10, s.units) : ex.equipment.includes('trap_bar') ? fromUnit(s.units === 'lb' ? 55 : 25, s.units) : s.barKg);
@@ -56,7 +59,7 @@ const n = (x: number, one: string, many = one + 's') => `${x} ${x === 1 ? one : 
 export const plural = n;
 export const showSec = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
 export function showAmount(t: SetTarget | SetLog, ex: Exercise, u: Units): string {
-  const load = t.kg != null && (t.kg > 0 || ex.loading === 'barbell') && usesLoad(ex) ? showNum(t.kg, u) : null;
+  const load = t.kg != null && (t.kg > 0 || ex.loading === 'barbell') && takesLoad(ex) && (t.kg > 0 || ex.loading === 'barbell') ? showNum(t.kg, u) : null;
   if (t.minutes != null) return `${Math.round(t.minutes)} min`;
   if (t.meters != null) return load ? `${load} x ${t.meters} m` : `${t.meters} m`;
   if (t.sec != null && t.reps == null) return load ? `${load} x ${showSec(t.sec)}` : showSec(t.sec);

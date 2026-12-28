@@ -14,7 +14,7 @@ export function exposures(sessions: Session[], exerciseId: string): Exposure[] {
   return out.sort((a, b) => (a.session.startedAt < b.session.startedAt ? -1 : 1));
 }
 /** Exposures the engine may learn from: real, complete enough and not an easy week. */
-export const usable = (xs: Exposure[]) => xs.filter((x) => !x.session.suspicious && x.sets.some((s) => s.quality === 'normal' || s.quality === 'pain'));
+export const usable = (xs: Exposure[]) => xs.filter((x) => !x.session.suspicious).map((x) => ({ ...x, sets: x.sets.filter((s) => s.quality !== 'suspicious') })).filter((x) => x.sets.length);
 
 /** What each sore region should avoid. Reviewed from v1's injury presets. */
 export const REGION: Record<string, { muscles: string[]; stresses: string[]; patterns: string[]; name: string }> = {

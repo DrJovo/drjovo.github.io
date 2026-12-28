@@ -19,30 +19,34 @@ export const unfelt = (ex: Exercise, felt: number, body: number): number =>
 export interface Estimate { e1rm: number; sd: number; n: number; day: string }
 /** An unrated set is read as "about 2 left, give or take". That keeps it useful without pretending it was rated. */
 export function toFailure(s: SetLog, bias: number): { reps: number; sd: number } {
-  const reps = s.reps ?? 0;
+  // Past 20 reps the curve says little beyond "far too light", so longer sets count as 20.
+  const reps = Math.min(20, s.reps ?? 0); if (s.reps! > 20) return { reps: 21, sd: 1.5 };
   if (s.failed) return { reps, sd: 0.4 };
   if (s.rir == null) return { reps: reps + 2, sd: 1.8 };
   if (s.rirSource === 'v1-maybe-default') return { reps: reps + s.rir, sd: 1.8 };
   return { reps: reps + s.rir + (s.rir > 0 ? bias : 0), sd: 0.6 + 0.35 * s.rir };
 }
-function observe(x: Exposure, ex: Exercise, body: number, bias: number): { log: number; sd: number } | null {
-  const seen = x.sets.filter((s) => s.quality === 'normal' && (s.reps ?? 0) >= 1 && s.reps! <= 25 && feltKg(ex, s.kg ?? 0, body) > 0).map((s) => {
+function observe(x: Exposure, ex: Exercise, body: number, bias: number): { log: number; sd: number; floor: boolean } | null {
+  const seen = x.sets.filter((s) => s.quality === 'normal' && (s.reps ?? 0) >= 1 && feltKg(ex, s.kg ?? 0, body) > 0).map((s) => {
     const f = toFailure(s, bias);
-    return { e: oneRm(feltKg(ex, s.kg ?? 0, body), f.reps), sd: Math.hypot(f.sd / (30 + f.reps), 0.02, Math.max(0, f.reps - 8) * 0.006) };
-  }).sort((a, b) => b.e - a.e).slice(0, 2);
-  if (!seen.length) return null;
-  const w = seen.map((s) => 1 / s.sd ** 2), t = w.reduce((a, b) => a + b, 0);
-  return { log: Math.log(seen.reduce((a, s, i) => a + s.e * w[i], 0) / t), sd: Math.min(...seen.map((s) => s.sd)) };
+    return { log: Math.log(oneRm(feltKg(ex, s.kg ?? 0, body), f.reps)), sd: Math.hypot(f.sd / (30 + f.reps), 0.02, Math.max(0, f.reps - 8) * 0.004), floor: !s.failed && (s.rir == null || s.rir >= 4 || s.rirSource === 'v1-maybe-default') && !(s.target.repsMax! >= 30) };
+  });
+  // Sets that stop at the prescribed reps only show a floor, so the most convincing set speaks for the session instead of an average.
+  return seen.length ? seen.reduce((a, b) => (b.log - 0.5 * b.sd > a.log - 0.5 * a.sd ? b : a)) : null;
 }
 /** A one-number filter: each session nudges the estimate by how much it can be trusted. A freak set is clipped, repeats are not. */
 export function estimate(sessions: Session[], ex: Exercise, body: number, bias = 0, today?: string): Estimate | null {
-  let m = 0, v = 0, n = 0, day = '';
+  let m = 0, v = 0, n = 0, day = '', run = 0;
   for (const x of usable(exposures(sessions, ex.id))) {
     const o = observe(x, ex, body, bias); if (!o) continue;
     if (!n) { m = o.log; v = Math.max(o.sd, 0.06) ** 2; } else {
       v += 0.0035 ** 2 * clamp(diffDays(x.day, day), 1, 60);
+      // The same surprise twice in a row means the estimate is wrong, not the set. Widen it so it can move.
+      const far = Math.abs(o.log - m) > 1.5 * Math.sqrt(v + o.sd ** 2) && !(o.floor && o.log < m) ? Math.sign(o.log - m) : 0;
+      if (far && far === run) v = v * 3 + 0.02 ** 2; run = far;
       const s = Math.sqrt(v + o.sd ** 2), gain = v / (v + o.sd ** 2);
-      m += gain * clamp(o.log - m, -2 * s, 2 * s); v *= 1 - gain;
+      // Stopping early on purpose is no sign of lost strength: a floor can lift the estimate but never lower it.
+      if (!(o.floor && o.log < m)) { m += gain * clamp(o.log - m, -2 * s, 2 * s); v *= 1 - gain; }
     }
     n++; day = x.day;
   }
