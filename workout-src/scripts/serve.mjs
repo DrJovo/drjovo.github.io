@@ -10,5 +10,7 @@ createServer((q, r) => {
   const path = decodeURIComponent(new URL(q.url, 'http://x').pathname), v1 = /(^|;\s*)v=1/.test(q.headers.cookie ?? ''), dir = v1 ? root : process.env.DIST ?? 'dist';
   if (!path.startsWith('/workout/')) { r.writeHead(path === '/' ? 200 : 404, { 'content-type': 'text/html' }); return void r.end('<title>other site</title>'); }
   const rel = normalize(path.slice(9) || 'index.html'), file = join(dir, rel); if (rel.startsWith('..') || !existsSync(file)) { r.writeHead(404); return void r.end(); }
+  // Cookie v=next plays a later release: same files, new version name.
+  if (rel === 'sw.js' && /(^|;\s*)v=next/.test(q.headers.cookie ?? '')) { r.writeHead(200, { 'content-type': type['.js'], 'cache-control': 'no-cache' }); return void r.end(readFileSync(file, 'utf8').replace(/wm-v2-\w+/, 'wm-v2-next')); }
   r.writeHead(200, { 'content-type': type[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-cache' }); r.end(readFileSync(file));
 }).listen(port, '127.0.0.1');

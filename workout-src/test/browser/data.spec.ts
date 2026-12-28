@@ -36,3 +36,9 @@ test('two years of training still opens fast', async ({ page: p, browserName }) 
   const ms = await p.evaluate(async () => { const t = performance.now(); [...document.querySelectorAll('button')].find((x) => x.textContent === 'Done')!.click(); while (!document.querySelector('[role=timer]')) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); return performance.now() - t; }); expect(ms).toBeLessThan(150);
 });
 void file;
+test('an update during a workout waits, then keeps everything', async ({ page: p, context, browserName }) => {
+  test.skip(browserName === 'webkit', 'Needs worker control that this WebKit build does not offer'); await open(p); await p.evaluate(() => navigator.serviceWorker.ready.then(() => undefined)); await p.reload(); await b(p, 'Start').click(); await b(p, 'Warm, first set').click();
+  await context.addCookies([{ name: 'v', value: 'next', url: 'http://127.0.0.1:4199' }]); await p.evaluate(() => { (window as unknown as { mark: number }).mark = 1; return navigator.serviceWorker.getRegistration().then((r) => r!.update()).then(() => undefined); }); await expect.poll(() => p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => !!r!.waiting))).toBe(true);
+  await run(p); expect(await p.evaluate(() => (window as unknown as { mark: number }).mark)).toBe(1); await expect(p.getByRole('button', { name: /A new version/ })).toHaveCount(0); await b(p, 'Finish').click(); await p.goto('./#/today'); await p.getByRole('button', { name: /A new version/ }).click();
+  await expect.poll(() => p.evaluate(() => caches.keys()).catch(() => []), { timeout: 8000 }).toEqual(['wm-v2-next']); await expect.poll(() => p.evaluate(() => (window as unknown as { mark?: number }).mark ?? 0).catch(() => 1)).toBe(0); await p.goto('./#/progress/log'); await expect(p.locator('.rows .row')).toHaveCount(10);
+});

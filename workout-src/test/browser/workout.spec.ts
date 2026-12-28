@@ -1,4 +1,4 @@
-import { b, expect, open, run, test, world } from './kit';
+import { b, expect, file, open, run, test, world } from './kit';
 
 test('a set takes one tap, and the whole session saves', async ({ page: p }) => {
   await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); const sets = await run(p); expect(sets).toBeGreaterThan(8);
@@ -51,3 +51,8 @@ test('a slip of the thumb is caught', async ({ page: p }) => {
   await open(p); await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); await b(p, 'More').click(); await b(p, 'Skip the warm-up sets').click(); await b(p, /^Weight/).click(); for (const k of ['1', '8', '5', '0']) await p.locator('.pad').getByRole('button', { name: k, exact: true }).click(); await b(p, /^Use /).click(); await b(p, 'Done').click(); await expect(p.getByText('Is that right?')).toBeVisible(); await b(p, 'Fix it').click(); await b(p, 'Close').click();
 });
 test('days without a plan entry say what is next', async ({ page: p }) => { await open(p, world()); await p.clock.fastForward('24:00:00'); await p.reload(); await expect(p.getByRole('heading', { name: 'Rest day' })).toBeVisible(); await expect(p.getByText(/^Next is/)).toBeVisible(); });
+test('a workout past midnight on the night the clocks change belongs to the day it started', async ({ page: p }) => {
+  await p.clock.install({ time: new Date('2027-03-13T23:40:00-08:00') }); await p.goto('./'); await p.locator('input[type=file]').setInputFiles(file(world((d) => { d.profile.days = [6]; d.plan!.week = { 6: d.plan!.templates[0].id }; }))); await b(p, 'Replace with this file').click(); await expect(p.getByText('Restored.')).toBeVisible({ timeout: 20000 });
+  await b(p, 'Start').click(); await b(p, 'Warm, first set').click(); await p.clock.fastForward('03:00:00'); await run(p); await b(p, 'Finish').click(); await expect(p.getByRole('heading', { name: 'What you did' })).toBeVisible(); await expect(p.getByText('Saturday 13 March')).toBeVisible();
+  await p.goto('./#/today'); await expect(p.getByText('Sunday 14 March')).toBeVisible();
+});
