@@ -49,6 +49,14 @@ export function platesPerSide(kg: number, bar: number, plates: number[]): number
   for (const p of [...plates].sort((a, b) => b - a)) while (left >= p - 1e-6 && out.length < 12) { out.push(p); left -= p; }
   return Math.abs(left) < 1e-3 ? out : null;
 }
+/** The fewest plate moves on one side, starting from what is really on the bar. */
+export function loadBar(on: number[], bar: number, kg: number, plates: number[]): { off: number[]; on: number[]; now: number[] } | null {
+  const side = platesPerSide(kg, bar, plates); if (!side) return null; const diff = (kg - bar) / 2 - on.reduce((a, b) => a + b, 0), near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
+  const rest = [...on], add = side.filter((p) => { const i = rest.findIndex((q) => near(q, p)); if (i < 0) return true; rest.splice(i, 1); return false; }), ways = [{ off: rest, on: add, now: side }];
+  if (diff > 1e-3) { const more = platesPerSide(diff * 2, 0, plates); if (more) ways.push({ off: [], on: more, now: [...on, ...more] }); }
+  if (diff < -1e-3) for (let m = 1; m < 1 << Math.min(on.length, 10); m++) { const off = on.filter((_, i) => m & (1 << i)); if (near(off.reduce((a, b) => a + b, 0), -diff)) ways.push({ off, on: [], now: on.filter((_, i) => !(m & (1 << i))) }); }
+  return ways.sort((a, b) => a.off.length + a.on.length - b.off.length - b.on.length || a.off.length - b.off.length)[0];
+}
 /** What to add and take off one side to go from one load to the next. */
 export function plateChange(from: number[], to: number[]): { off: number[]; on: number[] } {
   let same = 0; while (same < from.length && same < to.length && Math.abs(from[same] - to[same]) < 1e-6) same++;

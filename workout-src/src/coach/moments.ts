@@ -73,7 +73,7 @@ export function headline(d: AppData, lib: Lib, s: Session): Headline {
 /** At most three changes for next time, in plain words with weights. */
 export function changes(d: AppData, lib: Lib, s: Session): { name: string; text: string; reason: string }[] {
   if (s.suspicious) return []; const u = d.settings.units;
-  return nextTime(d, lib, s).filter((x) => x.rx.action !== 'reps-up' || x.ex.tags.includes('main-lift')).slice(0, 3).map(({ ex, rx, from, to }) => { const t = rx.sets[0], a = showAmount(t as SetLog, ex, u); return { name: ex.name, reason: rx.reason, text: rx.action === 'load-up' && to != null ? `up to ${showLoad(to, u, ex)}` : rx.action === 'pain-hold' ? `stays light, ${a}` : rx.action === 'ease' ? `down to ${a}` : rx.action === 'harder-variant' ? 'ready for a harder version' : rx.action === 'hold' ? `${a} again` : from != null ? `${a}, one more rep` : a }; });
+  return nextTime(d, lib, s).filter((x) => x.rx.action !== 'reps-up' || x.ex.tags.includes('main-lift')).slice(0, 3).map(({ ex, rx, from, to }) => { const t = rx.sets[0], a = showAmount(t as SetLog, ex, u); return { name: ex.name, reason: rx.reason.replace(/ today\b/g, ' next time'), text: rx.action === 'load-up' && to != null ? `up to ${showLoad(to, u, ex)}` : rx.action === 'pain-hold' ? `stays light, ${a}` : rx.action === 'ease' ? `down to ${a}` : rx.action === 'harder-variant' ? 'ready for a harder version' : rx.action === 'hold' ? `${a} again` : from != null ? `${a}, one more rep` : a }; });
 }
 
 export interface Question { id: string; text: string; options: { value: string; label: string }[]; why: string[]; ref?: string }

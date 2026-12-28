@@ -200,6 +200,8 @@ export function adjustRest(ex: Exercise, target: SetTarget, set: { reps?: number
   if (painful || !usesLoad(ex) || set.kg == null || set.reps == null || target.reps == null) return null;
   const step = grid(ex, st).step, sign = ex.loading === 'assisted' ? -1 : 1, want = target.rir ?? 2;
   if (set.failed || set.reps < Math.min(range[0], target.reps) - 1) return { kg: roundLoad(Math.max(0, set.kg - sign * Math.max(step, set.kg * 0.07)), ex, st), dir: 'down' };
+  // Nothing left at the bottom of the range means the next set would come up short.
+  if (set.rir === 0 && want >= 1 && set.reps <= range[0] && set.kg > step) return { kg: roundLoad(Math.max(0, set.kg - sign * step), ex, st), dir: 'down' };
   if (finding && sign > 0 && set.rir != null && set.rir >= 4 && set.reps >= target.reps) { const kg = Math.max(set.kg + step, roundLoad(set.kg * 1.15, ex, st)); return { kg, dir: 'up' }; }
   if (set.rir != null && set.rir >= 4 && set.rir - want >= 2 && set.reps >= target.reps) { const kg = roundLoad(set.kg + sign * step, ex, st); if (kg <= 0 && sign > 0) return null; if (sign > 0 && kg > set.kg * 1.1 && set.rir < 5 && kg - set.kg > step + 1e-6) return null; return kg !== set.kg ? { kg, dir: 'up' } : null; }
   return null;

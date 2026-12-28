@@ -9,7 +9,7 @@ import { emptyData } from '../../src/store/defaults';
 import { checksum } from '../../src/domain/util';
 import { v1Fixture } from './v1-fixture';
 
-const NOW = '2026-12-28T20:00:00.000Z', PKG = process.env.WORKOUT_PACKAGE ?? 'C:/Users/jonat/Downloads/workout-overhaul-package/workout-overhaul-package';
+const NOW = '2026-12-28T20:00:00.000Z', PKG = process.env.WORKOUT_PACKAGE ?? '';
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
 const seedV1 = (d: V1Data) => new Promise<void>((ok) => {

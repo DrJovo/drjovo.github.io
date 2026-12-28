@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Active, AppData, Collection, Ev, Exercise, ExerciseLog, Session, Single } from '../domain/types';
+import { headline } from '../coach/moments';
 import { localDay } from '../domain/util';
 import { closeSession, renewPlan, rollBlock, settleForecasts } from '../engine/finish';
 import { exOf, makeLib, type Lib } from '../engine/lib';
@@ -14,7 +15,7 @@ export const VERSION = __APP__;
 type Row = { id: string };
 /** The whole app state in memory, written through to the database. One instance, plain events. */
 class Store {
-  data!: AppData; lib!: Lib; base: Exercise[] = []; db: IDBDatabase | null = null; how: Boot['how'] = 'loaded'; report: Boot['report']; failed = ''; updateReady = false; elsewhere = false; toast: { text: string; undo?: () => void; at: number } | null = null;
+  data!: AppData; lib!: Lib; base: Exercise[] = []; db: IDBDatabase | null = null; how: Boot['how'] = 'loaded'; report: Boot['report']; failed = ''; updateReady = false; apply?: () => void; toast: { text: string; undo?: () => void; at: number } | null = null;
   private subs = new Set<() => void>(); private queue: Change[] = []; private busy = false; private channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('wm2');
   now = () => Date.now(); stamp = () => new Date(this.now()).toISOString(); today = () => localDay(new Date(this.now()));
 
@@ -55,7 +56,7 @@ class Store {
     this.set('active', a); this.event('start', a.session.id); if (this.data.booking && this.data.booking.day <= this.today()) this.set('booking', null); location.hash = '#/live';
   }
   finish(o: { effort?: number; note?: string }): Session {
-    const a = this.data.active!, s = closeSession(a.session, this.now(), a.startedMs, o); this.put('sessions', s);
+    const a = this.data.active!, done = closeSession(a.session, this.now(), a.startedMs, o), h = headline({ ...this.data, sessions: [...this.data.sessions, done] }, this.lib, done), s = { ...done, headline: { title: h.title, detail: h.detail } }; this.put('sessions', s);
     const settled = settleForecasts(this.data.forecasts, s); if (settled.length) this.put('forecasts', ...settled);
     this.set('active', null); this.event('finish', s.id); return s;
   }
@@ -67,6 +68,7 @@ class Store {
   }
 }
 export const store = new Store();
+if (import.meta.env.DEV) (globalThis as { store?: Store }).store = store;
 export function useStore() { const [, tick] = useState(0); useEffect(() => { const f = () => tick((n) => n + 1); return store.subscribe(f); }, []); return store; }
 /** Re-renders on a timer while mounted. Every value is computed from timestamps, so a missed tick loses nothing. */
 export function useClock(ms: number, on = true) { const [, tick] = useState(0); useEffect(() => { if (!on) return; const f = () => tick((n) => n + 1), id = setInterval(f, ms); document.addEventListener('visibilitychange', f); return () => { clearInterval(id); document.removeEventListener('visibilitychange', f); }; }, [ms, on]); return store.now(); }

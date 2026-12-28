@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { Role } from '../../src/domain/types';
-import { defaultSettings, fromUnit, grid, LB, plateChange, platesPerSide, roundLoad, showAmount, showLoad, showNum } from '../../src/domain/units';
+import { defaultSettings, fromUnit, grid, LB, loadBar, plateChange, platesPerSide, roundLoad, showAmount, showLoad, showNum } from '../../src/domain/units';
 import { addDays, diffDays, weekday, weekStart } from '../../src/domain/util';
 import { closeSession, records } from '../../src/engine/finish';
 import { exOf } from '../../src/engine/lib';
@@ -106,5 +106,13 @@ describe('properties', () => {
       const kg = lbs(roundLoad(n * 5 * LB, exOf(lib, id), st)), base = [21, 14].map((g) => mkSession(g, [mkLog(id, x3({ lb: kg, reps: 7, rir: 2 }))])), go = (r: number) => rx([...base, mkSession(7, [mkLog(id, x3({ lb: kg, reps: r, rir }))])], id).sets[0].kg!;
       expect(go(reps + more)).toBeGreaterThanOrEqual(go(reps) - 1e-6);
     }), { numRuns: 300 });
+  });
+});
+describe('the bar during a workout', () => {
+  const lb = [45, 35, 25, 10, 5, 2.5];
+  it('adds to what is on the bar instead of rebuilding it', () => { expect(loadBar([10, 10, 2.5], 45, 115, lb)).toMatchObject({ off: [], on: [10, 2.5] }); expect(loadBar([45], 45, 185, lb)).toMatchObject({ off: [], on: [25] }); });
+  it('takes plates off when the weight drops, and always ends at the asked load', () => {
+    expect(loadBar([45, 10], 45, 135, lb)).toMatchObject({ off: [10], on: [] });
+    fc.assert(fc.property(fc.array(fc.integer({ min: 0, max: 80 }), { minLength: 1, maxLength: 8 }), (xs) => { let on: number[] = []; for (const x of xs) { const kg = 45 + x * 5, r = loadBar(on, 45, kg, lb)!; on = r.now; expect(45 + 2 * on.reduce((a, b) => a + b, 0)).toBeCloseTo(kg); } }));
   });
 });

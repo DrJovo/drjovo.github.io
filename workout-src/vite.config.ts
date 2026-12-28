@@ -12,9 +12,11 @@ const serviceWorker = (): Plugin => ({
     this.emitFile({ type: 'asset', fileName: 'sw.js', source: readFileSync(new URL('./src/sw.js', import.meta.url), 'utf8').replace('__VERSION__', id).replace('__FILES__', JSON.stringify(files)) });
   },
 });
+/** The dev server injects styles inline. The built app never does, so only the dev page is loosened. */
+const devStyles = (): Plugin => ({ name: 'dev-styles', apply: 'serve', transformIndexHtml: (h) => h.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'") });
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 export default defineConfig({
-  base: './', plugins: [preact(), serviceWorker()], define: { __APP__: JSON.stringify(pkg.version) },
+  base: './', plugins: [preact(), serviceWorker(), devStyles()], define: { __APP__: JSON.stringify(pkg.version) },
   build: { target: 'es2022', outDir: 'dist', assetsInlineLimit: 0, modulePreload: { polyfill: false } },
   test: { include: ['test/unit/**/*.test.ts', 'test/sim/**/*.test.ts'], testTimeout: 30000 },
 } as Parameters<typeof defineConfig>[0]);
