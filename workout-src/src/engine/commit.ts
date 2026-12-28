@@ -23,3 +23,8 @@ export function track(d: AppData, c: Commitment, today: string): Track {
   const odds = ever != null && ever >= c.value ? 'done' : !at ? 'unknown' : at[0] >= c.value ? 'likely' : at[1] >= c.value ? 'close' : 'unlikely';
   return { now, start: all[0]?.v ?? null, perWeek: k, need, weeksLeft: left, at, odds, points };
 }
+/** What if he did it this often? Takes what one session has brought lately and repeats it. Simple on purpose, so the range is wide. */
+export function whatIf(t: Track, goal: number, perWeek: number): [number, number] | null {
+  const p = t.points; if (t.now == null || t.perWeek == null || t.perWeek <= 0 || p.length < 4 || t.now >= goal) return null; const weeks = diffDays(p.at(-1)!.day, p[0].day) / 7, often = weeks > 0 ? (p.length - 1) / weeks : 0; if (often <= 0) return null;
+  const each = t.perWeek / often, need = (goal - t.now) / (each * perWeek); return need > 104 ? null : [need, need * 2];
+}

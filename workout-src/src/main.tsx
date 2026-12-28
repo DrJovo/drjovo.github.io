@@ -12,7 +12,10 @@ import { store, useStore, VERSION } from './ui/store';
 const Rest = lazy(() => import('./ui/Rest'));
 function App() {
   const s = useStore(), [hash, set] = useState(location.hash), t = s.data.settings;
-  useLayoutEffect(() => { const f = () => { set(location.hash); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useLayoutEffect(() => {     // Going back returns to the same spot on the page. Going forward starts at the top.
+    history.scrollRestoration = 'manual'; const spots = new Map<string, number>(); let here = location.hash; const mark = () => spots.set(here, scrollY), tap = (e: Event) => { const a = (e.target as Element).closest?.('a'); back = !!a && a.textContent === 'Back'; }; let back = false;
+    const f = () => { const known = history.state?.seen === true, y = known || back ? spots.get(location.hash) ?? 0 : 0; back = false; here = location.hash; if (!known) history.replaceState({ seen: true }, ''); set(location.hash); scrollTo(0, 0); if (y) { let n = 0; const go = () => { scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && n++ < 20) setTimeout(go, 25); }; setTimeout(go, 0); } };
+    history.replaceState({ seen: true }, ''); addEventListener('click', tap, true); addEventListener('scroll', mark, { passive: true }); addEventListener('hashchange', f); return () => { removeEventListener('click', tap, true); removeEventListener('scroll', mark); removeEventListener('hashchange', f); }; }, []);
   useEffect(() => { const dark = matchMedia('(prefers-color-scheme: dark)'), f = () => { document.documentElement.dataset.theme = t.theme === 'system' ? (dark.matches ? 'dark' : 'light') : t.theme; }; f(); dark.addEventListener('change', f); return () => dark.removeEventListener('change', f); }, [t.theme]);
   useEffect(() => { document.documentElement.dataset.text = t.text; }, [t.text]);
   const [, page = 'today', a, b] = hash.split(/[#/]+/).map(decodeURIComponent), m = s.data.meta, first = !m.onboarded || (m.v1 && !m.upgradeSeen && !s.data.active);

@@ -14,7 +14,7 @@ import { go as nav, store, useClock, useStore } from './store';
 import { Go, kgSheet, NumberSheet, Pick, Row, Sheet, Toast, Txt, Why } from './parts';
 import { HowTo } from './Exercise';
 
-type Open = null | 'kg' | 'reps' | 'sec' | 'swap' | 'hurt' | 'more' | 'all' | 'how' | 'odd' | 'leave' | 'add' | 'note' | 'why' | 'say' | { fix: string };
+type Open = null | 'kg' | 'reps' | 'sec' | 'swap' | 'hurt' | 'more' | 'all' | 'how' | 'odd' | 'leave' | 'add' | 'note' | 'why' | 'say' | 'call' | { fix: string };
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 /** What to do to one side of the bar, starting from what the earlier sets left on it. */
 function plates(ex: Exercise, kg: number | undefined, before: SetLog[]): string | null {
@@ -80,7 +80,7 @@ export function Live() {
       <div class="acts"><button class="plain" onClick={undo}>Undo set</button><button class="plain" onClick={() => setOpen('hurt')}>Hurts</button><button class="plain" onClick={() => setOpen('more')}>More</button></div>
     </> : <>
       <div class="between"><span class="b">{label}</span>{doneSets.length > 0 && !holding && <button class="plain mut" onClick={undo}>Undo</button>}</div>
-      {numbers}<p class="mut" style={{ minHeight: '1.5rem', marginBottom: '14px' }}>{[side, hint].filter(Boolean).join('. ')}</p>
+      {numbers}<p class="mut" style={{ minHeight: '1.5rem', marginBottom: '14px' }}>{[side, hint].filter(Boolean).join('. ')}{isOpen && c.log.rx?.forecast && (() => { const f = s.data.forecasts.find((x) => x.sessionId === a.session.id && x.exerciseId === ex.id && x.actual == null); return f && <>{' '}<button class="plain b call" onClick={() => setOpen('call')}>{f.call != null ? `You say ${f.call}` : 'Your call?'}</button></>; })()}</p>
       {timed && t.sec != null ? holding ? <Go big onClick={() => finish({ sec: Math.max(1, Math.round((store.now() - a.holdFrom!) / 1000)) })}>Stop here</Go> : <Go big onClick={() => { wakeAudio(); store.live(L.startHold); }}>Start the timer</Go> : <Go big onClick={() => (isOpen && d.reps == null ? setOpen('reps') : finish())}>Done</Go>}
       <div class="acts"><button class="plain" onClick={() => setOpen('swap')}>Swap</button><button class="plain" onClick={() => setOpen('hurt')}>Hurts</button><button class="plain" onClick={() => setOpen('more')}>More</button></div>
     </>}</div>{sheets()}</div>;
@@ -96,6 +96,7 @@ export function Live() {
     if (open === 'say' && say) return <Why text={say.text} why={say.why} onClose={close} />;
     if (open === 'odd') return <Sheet title="Is that right?" onClose={close}><p class="say">{showAmount({ ...t, kg, reps } as SetLog, ex, u)} is far from anything you have logged on {lower(ex.name)}.</p><div class="stack"><button class="go" onClick={() => setOpen(usesLoad(ex) ? 'kg' : 'reps')}>Fix it</button><button class="line" style={{ width: '100%' }} onClick={() => finish({ odd: true })}>Keep it, but leave it out of records</button></div></Sheet>;
     if (open === 'kg') { const k = kgSheet(kg ?? 0, grid(ex, st).step, u); return <NumberSheet title="Weight" value={k.value} step={k.step} unit={u} onClose={close} onSave={(v) => { store.live((x, n) => L.setDraft(x, { kg: k.toKg(v) }, n)); close(); }} />; }
+    if (open === 'call') { const f = store.data.forecasts.find((x) => x.sessionId === a!.session.id && x.exerciseId === ex.id && x.actual == null); const from = Math.max(1, (f?.reps ?? 8) - 5); return f ? <NumberSheet title="Your call for this set" value={f.call ?? f.reps} step={1} quick={Array.from({ length: 15 }, (_, j) => from + j)} onClose={close} onSave={(v) => { store.put('forecasts', { ...f, call: Math.round(v) }); close(); }} /> : null; }
     if (open === 'reps') { const base = reps ?? 8, from = Math.max(1, Math.min(base - 4, 11)), q = Array.from({ length: 15 }, (_, j) => from + j); return <NumberSheet title={isOpen ? 'How many did you get?' : 'Reps'} value={base} step={1} quick={q} onClose={close} onSave={(v) => { if (isOpen) finish({ reps: Math.round(v) }); else { store.live((x, n) => L.setDraft(x, { reps: Math.round(v) }, n)); close(); } }} />; }
     if (open === 'sec') return <NumberSheet title="Seconds" value={d.sec ?? t.sec ?? 30} step={5} quick={[10, 15, 20, 25, 30, 40, 45, 60, 75, 90]} onClose={close} onSave={(v) => { store.live((x, n) => { const y = L.setDraft(x, { sec: v }, n); const cu = L.current(y); if (cu) cu.set.target.sec = v; return y; }); close(); }} />;
     if (open === 'swap') return <SwapSheet log={c.log} index={i} close={close} />;

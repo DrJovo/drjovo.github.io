@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Active, AppData, Collection, Ev, Exercise, ExerciseLog, Session, Single } from '../domain/types';
 import { headline } from '../coach/moments';
-import { localDay } from '../domain/util';
+import { addDays, localDay } from '../domain/util';
 import { closeSession, renewPlan, rollBlock, settleForecasts } from '../engine/finish';
 import { exOf, makeLib, type Lib } from '../engine/lib';
 import { startActive } from '../engine/live';
@@ -27,7 +27,7 @@ class Store {
   }
   relib() { this.lib = makeLib(this.base, this.data.custom); }
   /** Housekeeping that must be true before anything is drawn: a finished block rolls into the next one. */
-  daily() { const roll = !this.data.active && rollBlock(this.data, this.lib, this.today()); if (roll) { this.set('plan', renewPlan(roll)); this.event('block'); } }
+  daily() { const roll = !this.data.active && rollBlock(this.data, this.lib, this.today()); if (roll) { const old = this.data.plan!; this.set('plan', renewPlan(roll)); this.event('block', undefined, { from: old.blockStart, to: addDays(old.blockStart, old.blockWeeks * 7), had: [...new Set(old.templates.flatMap((t) => t.slots.map((x) => x.exerciseId)))], stalled: roll.avoid ?? [] }); } }
   private async reload() { if (this.busy || this.queue.length || !this.db) return; const r = await loadAll(this.db, this.stamp()); this.data = r.data; this.relib(); this.emit(); }
   subscribe(f: () => void) { this.subs.add(f); return () => void this.subs.delete(f); }
   emit() { for (const f of this.subs) f(); }

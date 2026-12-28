@@ -4,13 +4,18 @@ import { toUnit, usesLoad } from '../domain/units';
 import { slope } from './commit';
 import { exOf, exposures, usable, type Lib } from './lib';
 import { doneSets } from './quality';
-import { oneRm } from './strength';
+import { estimate, oneRm } from './strength';
 
 export interface Trend { id: string; name: string; group: string; points: { day: string; v: number }[]; perMonth: number; state: 'up' | 'flat' | 'down'; weeks: number }
 const GROUP: [string, RegExp][] = [['Squat', /^(squat|lunge)$/], ['Hinge', /^(hinge|hip_extension)$/], ['Push', /_push$/], ['Pull', /_pull$/]];
 /** How each lift has moved over twelve weeks. Under four sessions there is no trend, so none is claimed. */
 export function strengthPoints(d: AppData, lib: Lib, id: string): { day: string; v: number }[] {
   const load = usesLoad(exOf(lib, id)); return usable(exposures(d.sessions, id)).filter((x) => !x.log.pain).map((x) => ({ day: x.day, v: Math.max(0, ...x.sets.filter((q) => q.quality === 'normal').map((q) => (load ? (q.kg && q.reps ? oneRm(q.kg, q.reps + Math.min(3, q.rirSource === 'rated' ? q.rir ?? 1 : 1)) : 0) : q.reps ?? q.sec ?? 0))) })).filter((p) => p.v > 0);
+}
+/** How sure the strength estimate is, session by session. Only for lifts with a weight. */
+export function strengthBand(d: AppData, lib: Lib, id: string, days: string[]): { day: string; lo: number; hi: number }[] {
+  const ex = exOf(lib, id); if (!usesLoad(ex) || ex.loading === 'assisted' || ex.loading === 'bodyweight_plus') return []; const body = d.profile.kg ?? 72;
+  return days.flatMap((day) => { const e = estimate(d.sessions.filter((s) => s.day <= day), ex, body, 0, day); return e && e.n >= 2 ? [{ day, lo: e.e1rm * Math.exp(-e.sd), hi: e.e1rm * Math.exp(e.sd) }] : []; });
 }
 export function trends(d: AppData, lib: Lib, today: string): Trend[] {
   const from = addDays(today, -84), ids = [...new Set(d.sessions.filter((s) => s.day >= from).flatMap((s) => s.exercises.map((e) => e.exerciseId)))], out: Trend[] = [];

@@ -21,6 +21,8 @@ export function opener(d: AppData, lib: Lib, today: string, hour = 12, c: Ctx = 
   const st = d.coach, already = st.said.find((x) => x.day === today && x.type.startsWith('open:')); let best: { s: number; line: Line } | null = null;
   for (const ob of OBSERVERS) {
     if (st.muted.includes(ob.type)) { if (ob.purpose !== 'warn') continue; }
+    // He said a line like this was wrong. It rests for two months.
+    const wrong = st.answers[`wrong:${ob.type}`]; if (wrong && ob.type !== 'stop' && diffDays(today, wrong.day) < 60) continue;
     let o: Obs | null; try { o = ob.run(c); } catch { continue; }
     if (!o || !o.lines.length) continue;
     const build = (text: string, i: number): Line => ({ id: `${ob.type}#${i}`, type: ob.type, style: ob.style, purpose: ob.purpose, text, why: o.why, ...(o.action ? { action: o.action } : {}) });
