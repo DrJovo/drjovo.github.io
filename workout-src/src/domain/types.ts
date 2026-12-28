@@ -39,7 +39,7 @@ export type SwapReason = 'taken' | 'missing' | 'hurts' | 'dislike' | 'other';
 export interface ExerciseLog {
   id: string; exerciseId: string; role: Role; sets: SetLog[]; restSec: number;
   repRange?: [number, number]; group?: string; pain?: PainReport; note?: string; skipped?: boolean;
-  swappedFrom?: string; swapReason?: SwapReason; rx?: Prescription;
+  swappedFrom?: string; swapReason?: SwapReason; rx?: Prescription; /** A set starts every so many seconds. */ every?: number;
 }
 export type SessionKind = 'plan' | 'quick' | 'activity' | 'skill';
 export interface Session {
@@ -61,7 +61,7 @@ export interface Restriction { id: string; label: string; scope: 'stress' | 'pat
 export interface Profile {
   name?: string; age?: number; heightCm?: number; kg?: number; sex?: string; experience: Experience; goals: Goal[];
   days: number[]; minutes: number; places: Place[]; placeId: string; likes: string[]; bans: string[]; locks: string[];
-  cannot: Restriction[]; push: PushLevel; style: string; weekMin: number; weekStretch: number; setupNotes: Record<string, string>;
+  cannot: Restriction[]; push: PushLevel; style: string; /** Muscles that get a quarter more work. */ more?: string[]; weekMin: number; weekStretch: number; setupNotes: Record<string, string>;
 }
 export interface Settings {
   units: Units; theme: 'system' | 'light' | 'dark'; text: 'standard' | 'large'; sound: boolean; awake: boolean; haptics: boolean;

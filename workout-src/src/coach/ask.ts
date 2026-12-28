@@ -1,5 +1,5 @@
 import type { AppData } from '../domain/types';
-import { addDays, diffDays, mean, shortDay, uniq } from '../domain/util';
+import { dayOf, addDays, diffDays, mean, shortDay, uniq } from '../domain/util';
 import { showAmount, showLoad, usesLoad } from '../domain/units';
 import { track } from '../engine/commit';
 import { exOf, exposures, REGION, regionOf, usable, type Lib } from '../engine/lib';
@@ -55,7 +55,7 @@ export interface Known { id: string; text: string; source: 'You told me' | 'You 
 /** Everything the app holds or has worked out, in plain words. */
 export function known(d: AppData, lib: Lib, today: string): Known[] {
   const out: Known[] = [], p = d.profile, c = d.coach, gone = (id: string) => c.forgotten.includes(id), add = (k: Known) => { if (!gone(k.id)) out.push(k); };
-  for (const f of d.facts) add({ id: f.id, text: f.value, source: f.source === 'import' ? 'Imported' : f.source === 'confirmed' ? 'You confirmed' : 'You told me', detail: shortDay(f.at.slice(0, 10)), forget: 'fact' });
+  for (const f of d.facts) add({ id: f.id, text: f.value, source: f.source === 'import' ? 'Imported' : f.source === 'confirmed' ? 'You confirmed' : 'You told me', detail: shortDay(dayOf(f.at)), forget: 'fact' });
   for (const id of p.bans) add({ id: `ban:${id}`, text: `Never plan ${lower(exOf(lib, id).name)}`, source: 'You told me', forget: 'fact' });
   for (const id of p.likes) add({ id: `like:${id}`, text: `You like ${lower(exOf(lib, id).name)}`, source: 'You told me', forget: 'fact' });
   for (const r of p.cannot) add({ id: `cannot:${r.id}`, text: r.label, source: 'You told me', forget: 'fact' });

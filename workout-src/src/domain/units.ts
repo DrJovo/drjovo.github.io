@@ -65,6 +65,10 @@ export function plateChange(from: number[], to: number[]): { off: number[]; on: 
 
 const n = (x: number, one: string, many = one + 's') => `${x} ${x === 1 ? one : many}`;
 export const plural = n;
+/** "3 x 8 at 115" for a list of sets that are all the same. */
+export function setsOf(count: number, t: SetTarget, ex: Exercise, u: Units): string {
+  const one = t.minutes ? `${t.minutes} min` : showAmount(t, ex, u), m = one.match(/^(.*?) x (.*)$/); return `${count > 1 ? `${count} x ` : ''}${m ? `${m[2]} at ${m[1]}` : one}`;
+}
 export const showSec = (s: number) => (s < 60 ? `${Math.round(s)} s` : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`);
 export function showAmount(t: SetTarget | SetLog, ex: Exercise, u: Units): string {
   const load = t.kg != null && (t.kg > 0 || ex.loading === 'barbell') && takesLoad(ex) && (t.kg > 0 || ex.loading === 'barbell') ? showNum(t.kg, u) : null;

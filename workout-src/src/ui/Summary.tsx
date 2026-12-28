@@ -6,7 +6,8 @@ import { lower, on } from '../coach/words';
 import { exOf } from '../engine/lib';
 import { nextPlanned } from '../engine/week';
 import { Page, Pick, Row, Toast, Txt, Why } from './parts';
-import { go, store, useStore } from './store';
+import { go, useStore } from './store';
+import { reply } from './Today';
 
 export function Summary({ id }: { id: string }) {
   const s = useStore(), x = s.data.sessions.find((q) => q.id === id), [why, setWhy] = useState(false), u = s.data.settings.units, today = s.today();
@@ -16,7 +17,7 @@ export function Summary({ id }: { id: string }) {
     <p class="gap-s" style={{ fontSize: '1.15rem' }}>{x.headline?.detail ?? h.detail}</p><button class="link" onClick={() => setWhy(true)}>Where this comes from</button>
     {fs.length > 0 && <section class="gap"><h2>What I expected</h2><table class="ledger gap-s"><tbody>{fs.map((f) => <tr><td style={{ width: 'auto' }}>{exOf(s.lib, f.exerciseId).name}</td><td>I said {f.reps}</td><td class="b">You did {f.actual}</td></tr>)}</tbody></table></section>}
     {next.length > 0 && <section class="gap"><h2>Next time</h2><ul class="rows gap-s">{next.map((c) => <Row title={c.name} sub={c.reason} right={c.text} />)}</ul></section>}
-    {q && <section class="panel gap"><h2>{q.text}</h2><div class="gap-s"><Pick label={q.text} options={q.options.map((o) => [o.value, o.label] as [string, string])} onPick={(v) => { const c = store.data.coach; s.set('coach', { ...c, answers: { ...c.answers, [q.id]: { value: v, day: today } }, asked: { ...c.asked, [q.id]: today } }); s.say('Thanks. I’ll use that.'); }} /></div></section>}
+    {q && <section class="panel gap"><h2>{q.text}</h2><div class="gap-s"><Pick label={q.text} options={q.options.map((o) => [o.value, o.label] as [string, string])} onPick={(v) => reply(q.id, v)} /></div></section>}
     <section class="gap"><h2>What you did</h2><ul class="rows gap-s">{work.map((e) => { const ex = exOf(s.lib, e.exerciseId); return <Row title={ex.name} href={`#/ex/${ex.id}`} sub={[e.pain ? 'It hurt' : '', e.note ?? ''].filter(Boolean).join('. ') || undefined} right={e.sets.filter((z) => z.done && z.kind === 'work').map((z) => showAmount(z, ex, u)).filter((v, i, a) => a.indexOf(v) === i).join(', ')} />; })}</ul>
       <p class="mut sm gap-s">{x.minutes ? `${x.minutes} min` : ''}{x.effort ? `, effort ${x.effort} of 10` : ''}{x.suspicious ? '. Left out of your records, because the times don’t add up.' : ''}</p>{x.note && <p class="gap-s">{x.note}</p>}
       <button class="link" onClick={() => { s.del('sessions', x.id); go(fresh ? '#/today' : '#/progress'); s.say('Session deleted', () => s.put('sessions', x)); }}>Delete this session</button></section>

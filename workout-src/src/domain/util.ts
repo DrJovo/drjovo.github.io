@@ -31,6 +31,8 @@ const DAY = 86400000;
 const ms = (d: Day) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
 /** The local calendar day of a moment, in the time zone of the device. */
 export const localDay = (t: Date): Day => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+/** The local calendar date of a stored moment. */
+export const dayOf = (stamp: string): Day => localDay(new Date(stamp));
 export const addDays = (d: Day, n: number): Day => { const t = new Date(ms(d) + n * DAY); return t.toISOString().slice(0, 10); };
 export const diffDays = (a: Day, b: Day): number => Math.round((ms(a) - ms(b)) / DAY);
 export const weekday = (d: Day): number => new Date(ms(d)).getUTCDay();

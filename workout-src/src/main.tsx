@@ -15,8 +15,8 @@ function App() {
   useEffect(() => { const f = () => { set(location.hash); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { const dark = matchMedia('(prefers-color-scheme: dark)'), f = () => { document.documentElement.dataset.theme = t.theme === 'system' ? (dark.matches ? 'dark' : 'light') : t.theme; }; f(); dark.addEventListener('change', f); return () => dark.removeEventListener('change', f); }, [t.theme]);
   useEffect(() => { document.documentElement.dataset.text = t.text; }, [t.text]);
-  const [, page = 'today', a, b] = hash.split(/[#/]+/).map(decodeURIComponent), first = !s.data.meta.onboarded;
-  if (first && page !== 'start' && page !== 'welcome') return <Suspense fallback={null}><Rest page={s.how === 'upgraded' || s.data.sessions.length ? 'welcome' : 'start'} /></Suspense>;
+  const [, page = 'today', a, b] = hash.split(/[#/]+/).map(decodeURIComponent), m = s.data.meta, first = !m.onboarded || (m.v1 && !m.upgradeSeen && !s.data.active);
+  if (first) return <Suspense fallback={null}><Rest page={m.v1 ? 'welcome' : 'start'} /></Suspense>;
   return <>{s.failed && <div class="panel warnbox" role="alert"><p>{s.failed}</p><button class="line" onClick={() => void shareFile('workout-backup.json', s.backup())}>Export a backup</button></div>}
     {page === 'live' ? <Live /> : page === 'summary' ? <Summary key={a} id={a} /> : page === 'ex' ? <ExercisePage key={a} id={a} /> : page === 'book' ? <Book /> : page === 'today' || page === 'easier' ? <Today key={hash} /> : <Suspense fallback={null}><Rest key={hash} page={page} a={a} b={b} /></Suspense>}</>;
 }

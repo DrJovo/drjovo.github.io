@@ -38,9 +38,10 @@ export const MAJOR = ['chest', 'lats', 'upper_back', 'quads', 'hamstrings', 'glu
 const MINOR: Record<string, number> = { front_delts: 0.6, side_delts: 0.6, biceps: 0.6, triceps: 0.65, calves: 0.6 };
 /** Weekly hard sets to aim for. Starts below the research range for a newer lifter. */
 export function volumeTargets(p: Profile): Record<string, number> {
-  const base = { new: 6, novice: 8, intermediate: 11, advanced: 13 }[p.experience], days = p.days.length, room = clamp((days * p.minutes) / 170, 0.45, 1), grow = p.goals.some((g) => g.kind === 'hypertrophy' && g.weight >= 3) ? 1.15 : 1;
+  const base = { new: 6, novice: 8, intermediate: 11, advanced: 13 }[p.experience], days = p.days.length, room = clamp((days * p.minutes) / 170, 0.45, 1.25), grow = p.goals.some((g) => g.kind === 'hypertrophy' && g.weight >= 3) ? 1.15 : 1;
   const t = base * room * grow * styleOf(p.style).volume * { steady: 0.9, push: 1, relentless: 1.1 }[p.push];
-  return Object.fromEntries([...MAJOR.map((m) => [m, Math.max(2, Math.round(t))]), ...Object.entries(MINOR).map(([m, k]) => [m, Math.max(2, Math.round(t * k))])]);
+  const more = (m: string) => (p.more?.includes(m) ? 1.25 : 1);
+  return Object.fromEntries([...MAJOR.map((m) => [m, Math.max(2, Math.round(t * more(m)))]), ...Object.entries(MINOR).map(([m, k]) => [m, Math.max(2, Math.round(t * k * more(m)))])]);
 }
 /** Direct sets count one, indirect sets count half. */
 export function volumeOf(rows: { ex: Exercise; sets: number }[]): Record<string, number> {
@@ -116,10 +117,10 @@ export function balance(templates: DayTemplate[], lib: Lib, targets: Record<stri
     let best: { gain: number; run: () => void } | null = null;
     for (const { t, x, ex } of all()) {
       if (!counts(ex) || x.role === 'conditioning' || x.role === 'skill') continue;
-      const lo = x.role === 'main' ? (minutes < 35 ? 2 : 3) : x.locked ? 1 : 0, hi = x.role === 'main' ? 5 : 4;
+      const lo = x.role === 'main' ? (minutes < 35 ? 2 : 3) : x.locked ? 2 : 0, hi = x.role === 'main' ? 5 : 4, least = minutes < 35 ? 1 : 2;
       for (const d of [1, -1]) {
         if (d > 0 && (x.sets >= hi || templateMinutes(t, lib) + (x.restSec + 40) / 60 > minutes * 1.12)) continue;
-        const to = d < 0 && x.sets + d < 2 && x.role !== 'main' ? lo : x.sets + d; if (to < lo || to === x.sets) continue;
+        const to = x.role !== 'main' && x.sets + d < 2 ? (d < 0 ? lo : least) : x.sets + d; if (to < lo || to === x.sets) continue;
         const was = x.sets; x.sets = to; const gain = now - cost(volumeOf(rows())); x.sets = was;
         if (gain > 1e-4 && (!best || gain > best.gain + 1e-9)) best = { gain, run: () => { x.sets = to; } };
       }

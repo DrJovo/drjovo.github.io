@@ -48,8 +48,8 @@ export function finishSet(a: Active, lib: Lib, st: Settings, now: number, o: { s
     delete n.draft; delete n.holdFrom; delete n.offer; delete n.rate;
     if (set.kind === 'work' && !['cardio', 'intervals'].includes(ex.measurement) && log.role !== 'mobility') n.rate = set.id;
     offer(n, log, set, ex, st);
-    const nx = nextIndex(n); n.at = nx.at; n.phase = 'rest'; n.restFrom = now;
-    n.restUntil = now + (nx.at < 0 ? 0 : set.kind === 'warmup' ? 40 : nx.rest) * 1000;
+    const nx = nextIndex(n), same = nx.at >= 0 && n.session.exercises[nx.at] === log, first = log.sets.find((s) => s.done && s.kind === 'work')?.doneAt, k = log.sets.filter((s) => s.done && s.kind === 'work').length; n.at = nx.at; n.phase = 'rest'; n.restFrom = now;
+    n.restUntil = log.every && same && first ? Math.max(now + 5000, Date.parse(first) - 25000 + k * log.every * 1000) : now + (nx.at < 0 ? 0 : set.kind === 'warmup' ? 40 : nx.rest) * 1000;
   });
 }
 function offer(n: Active, log: ExerciseLog, set: SetLog, ex: Exercise, st: Settings) {
